@@ -11,7 +11,7 @@
   "snapshots": [
     {
       "date": "2026-12-17",
-      "updated_at": "2026-12-17 23:00 KST",
+      "updated_at": "2026-12-17 23:04 KST",
       "market": {
         "market_pe": 20.48,
         "market_pe_score": 3,
@@ -22,7 +22,7 @@
         "sma50_pct": 52.0,
         "sma50_score": 3,
         "sma50_source": "수동/유지",
-        "btc_price": 45518.13
+        "btc_price": 45378.13
       },
       "contrarian": {
         "bull_bear": {
@@ -36,7 +36,7 @@
           "source": "자동(CBOE)"
         },
         "vix": {
-          "value": 22.23,
+          "value": 22.22,
           "score": 3,
           "source": "자동(Yahoo)"
         },
@@ -564,7 +564,7 @@
           "div_source": null,
           "mnav": 1.8,
           "mnav_source": "수동/기준",
-          "btc_price": 45518.13,
+          "btc_price": 45378.13,
           "scores": {
             "sma50": 1,
             "sma200": 1,
