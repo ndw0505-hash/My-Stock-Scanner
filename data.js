@@ -692,7 +692,7 @@ window.SCANNER_HISTORY = {
     },
     {
       "date": "2026-12-17",
-      "updated_at": "2026-12-17 21:58 KST",
+      "updated_at": "2026-12-17 22:06 KST",
       "market": {
         "market_pe": 20.48,
         "market_pe_score": 5,
@@ -706,7 +706,7 @@ window.SCANNER_HISTORY = {
       },
       "contrarian": {
         "bull_bear": {
-          "value": 4.7,
+          "value": -1.0,
           "score": 3,
           "source": "자동(AAII)"
         },
@@ -716,7 +716,7 @@ window.SCANNER_HISTORY = {
           "source": "자동(CBOE)"
         },
         "vix": {
-          "value": 21.94,
+          "value": 21.91,
           "score": 3,
           "source": "자동(Yahoo)"
         },
