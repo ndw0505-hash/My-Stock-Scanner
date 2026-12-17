@@ -208,16 +208,48 @@ def fetch_finviz_market_breadth(fb_200, fb_50):
 
 
 def fetch_aaii_spread(fallback_val):
-    """AAII Sentiment Survey 공개 페이지에서 Bullish - Bearish Spread 파싱 시도"""
+    """AAII Sentiment Survey 공개 페이지에서 이번 주 Bull-Bear Spread 추출 (3중 검증)"""
+    import html
     try:
         res = requests.get("https://www.aaii.com/sentimentsurvey", headers=HEADERS, timeout=15)
         if res.status_code == 200:
-            # 예: Bullish 42.1% ... Bearish 31.2% 패턴 탐색
-            bulls = re.findall(r"Bullish[^0-9]{0,80}([0-9]{1,2}\.[0-9])%", res.text, re.I)
-            bears = re.findall(r"Bearish[^0-9]{0,80}([0-9]{1,2}\.[0-9])%", res.text, re.I)
-            if bulls and bears:
-                spread = round(float(bulls[0]) - float(bears[0]), 1)
-                return spread, "자동(AAII)"
+            text = re.sub(r"<script[^>]*>.*?</script>", " ", res.text, flags=re.S | re.I)
+            text = re.sub(r"<style[^>]*>.*?</style>", " ", text, flags=re.S | re.I)
+            text = html.unescape(re.sub(r"<[^>]+>", " ", text))
+            text = text.replace("\u2212", "-").replace("\u2013", "-").replace("\u2014", "-")
+            text = re.sub(r"\s+", " ", text)
+
+            # 1순위: 화면에 표시된 'Bull-Bear Spread: -1.0 pp' 직접 추출
+            m_spread = re.search(
+                r"Bull\s*-\s*Bear\s*Spread\s*[:\s]*([+-]?\s*[0-9]+(?:\.[0-9]+)?)\s*(?:pp|%)",
+                text,
+                re.I,
+            )
+            if m_spread:
+                val = round(float(m_spread.group(1).replace(" ", "")), 1)
+                if -80.0 <= val <= 80.0:
+                    return val, "자동(AAII)"
+
+            # 2순위: Bullish + Neutral + Bearish 합계가 100% 근처인 이번 주 수치 검증
+            m_tri = re.search(
+                r"Bullish\s+([0-9]{1,2}\.[0-9])%.*?Neutral\s+([0-9]{1,2}\.[0-9])%.*?Bearish\s+([0-9]{1,2}\.[0-9])%",
+                text,
+                re.I,
+            )
+            if m_tri:
+                b, n, br = float(m_tri.group(1)), float(m_tri.group(2)), float(m_tri.group(3))
+                if 98.0 <= (b + n + br) <= 102.0:
+                    return round(b - br, 1), "자동(AAII)"
+
+            # 3순위: Recent weekly results 첫 줄 (MM/DD/YYYY Bull% Neu% Bear%)
+            m_row = re.search(
+                r"\b\d{1,2}/\d{1,2}/20\d{2}\s+([0-9]{1,2}\.[0-9])%\s+([0-9]{1,2}\.[0-9])%\s+([0-9]{1,2}\.[0-9])%",
+                text,
+            )
+            if m_row:
+                b, n, br = float(m_row.group(1)), float(m_row.group(2)), float(m_row.group(3))
+                if 98.0 <= (b + n + br) <= 102.0:
+                    return round(b - br, 1), "자동(AAII)"
     except Exception as e:
         print(f"  [참고] AAII 조회 실패 -> 백업값 사용 ({e})")
     return fallback_val, "수동/유지"
