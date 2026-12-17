@@ -4,16 +4,24 @@
 동원님 매매 판독기 자동 수집 & 채점 엔진 (로컬 PC / GitHub Actions 공용)
 - 1. 차트 판독기: yfinance 일봉 -> 50/200일 이격도, RSI(14) 계산 + Finviz 시장 이평선 상회비율 시도
 - 2. 적정주가 판독기: Koyfin 5년 P/E 밴드(분기 1회 config) + 주가 연동 현재 P/E + Yahoo Finance PEG + 목표주가 상승여력
-- 3. 역발상 판독기: VIX(yfinance) + HY Spread(FRED 공식 CSV) + AAII/CBOE/FINRA 자동 수집 시도(실패 시 config 백업값 유지)
+- 3. 역발상 판독기:
+    * Bull/Bear Spread: AAII 공개 페이지 3중 검증 파싱
+    * Put/Call Ratio: CBOE 일간 통계 파싱
+    * VIX: Yahoo Finance (^VIX)
+    * Margin Debt (YoY %): FINRA 공식 margin-statistics.xlsx 자동 수집 (추가 패키지 불필요)
+    * HY Spread: FRED 최근 15개월 CSV (cosd 파라미터) + FRED 웹페이지 HTML 백업 파싱
 - 결과: history.json 누적 저장 + data.js 갱신 (index.html에서 즉시 시각화)
 """
 
 import os
 import re
 import io
+import html
 import json
 import math
+import zipfile
 import datetime
+import xml.etree.ElementTree as ET
 import requests
 import pandas as pd
 import yfinance as yf
@@ -24,7 +32,8 @@ HISTORY_PATH = os.path.join(BASE_DIR, "history.json")
 DATA_JS_PATH = os.path.join(BASE_DIR, "data.js")
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+    "Accept-Language": "en-US,en;q=0.9",
 }
 
 
@@ -159,25 +168,110 @@ def compute_rsi(close_series, period=14):
 
 
 # ==========================================================
-# 외부 시장/역발상 데이터 수집기 (안전한 Fallback 내장)
+# 외부 시장/역발상 데이터 수집기 (안전한 다중 백업 내장)
 # ==========================================================
 def fetch_fred_hy_spread(fallback_val, fallback_low):
-    url = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAMLH0A0HYM2"
+    """FRED HY Spread (BAMLH0A0HYM2): 1순위 단축 CSV(cosd) -> 2순위 FRED 시리즈 페이지 HTML 파싱"""
+    start_date = (datetime.date.today() - datetime.timedelta(days=450)).strftime("%Y-%m-%d")
+    csv_url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAMLH0A0HYM2&cosd={start_date}"
     try:
-        res = requests.get(url, headers=HEADERS, timeout=15)
+        res = requests.get(csv_url, headers=HEADERS, timeout=25)
         res.raise_for_status()
-        df = pd.read_csv(io.StringIO(res.text))
-        col = df.columns[1]
-        df[col] = pd.to_numeric(df[col], errors="coerce")
-        df = df.dropna(subset=[col])
-        recent = df.tail(252)[col]
-        latest = round(float(recent.iloc[-1]), 2)
-        low_1y = round(float(recent.min()), 2)
-        high_3m = round(float(df.tail(63)[col].max()), 2)
-        return latest, low_1y, high_3m, "자동(FRED)"
+        if "BAMLH0A0HYM2" in res.text:
+            df = pd.read_csv(io.StringIO(res.text))
+            col = df.columns[1]
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+            df = df.dropna(subset=[col])
+            if not df.empty:
+                recent = df.tail(252)[col]
+                latest = round(float(recent.iloc[-1]), 2)
+                low_1y = round(float(recent.min()), 2)
+                high_3m = round(float(df.tail(63)[col].max()), 2)
+                return latest, low_1y, high_3m, "자동(FRED)"
     except Exception as e:
-        print(f"  [참고] FRED HY Spread 조회 실패 -> 백업값 사용 ({e})")
-        return fallback_val, fallback_low, None, "수동/유지"
+        print(f"  [참고] FRED CSV 조회 실패 -> HTML 백업 시도 ({e})")
+
+    # 2순위: FRED 공식 시리즈 페이지에서 최신 관측치 직접 추출
+    try:
+        page_url = "https://fred.stlouisfed.org/series/BAMLH0A0HYM2"
+        res = requests.get(page_url, headers=HEADERS, timeout=25)
+        res.raise_for_status()
+        m = re.search(r"series-meta-observation-value[^>]*>\s*([0-9]+(?:\.[0-9]+)?)", res.text, re.I)
+        if not m:
+            plain = html.unescape(re.sub(r"<[^>]+>", " ", res.text))
+            m = re.search(r"\b20\d{2}-\d{2}-\d{2}\s*:\s*([0-9]+(?:\.[0-9]+)?)", plain)
+        if m:
+            latest = round(float(m.group(1)), 2)
+            return latest, fallback_low, None, "자동(FRED)"
+    except Exception as e:
+        print(f"  [참고] FRED HTML 조회 실패 -> 백업값 사용 ({e})")
+
+    return fallback_val, fallback_low, None, "수동/유지"
+
+
+def fetch_finra_margin_debt(fallback_val):
+    """FINRA 공식 margin-statistics.xlsx에서 최신 전년 동기 대비 증감률(YoY %) 자동 계산"""
+    xlsx_url = "https://www.finra.org/sites/default/files/2021-03/margin-statistics.xlsx"
+    try:
+        res = requests.get(xlsx_url, headers=HEADERS, timeout=25)
+        res.raise_for_status()
+        with zipfile.ZipFile(io.BytesIO(res.content)) as zf:
+            shared_strings = []
+            if "xl/sharedStrings.xml" in zf.namelist():
+                root_ss = ET.fromstring(zf.read("xl/sharedStrings.xml"))
+                for si in root_ss.iter():
+                    if si.tag.endswith("}si") or si.tag == "si":
+                        txt = "".join(t.text or "" for t in si.iter() if t.tag.endswith("}t") or t.tag == "t")
+                        shared_strings.append(txt)
+
+            sheet_files = sorted(
+                n for n in zf.namelist() if n.startswith("xl/worksheets/sheet") and n.endswith(".xml")
+            )
+            root_sh = ET.fromstring(zf.read(sheet_files[0]))
+
+            records = {}
+            for row in root_sh.iter():
+                if not (row.tag.endswith("}row") or row.tag == "row"):
+                    continue
+                vals = {}
+                for c in row:
+                    if not (c.tag.endswith("}c") or c.tag == "c"):
+                        continue
+                    ref = c.attrib.get("r", "")
+                    col_letters = "".join(ch for ch in ref if ch.isalpha())
+                    t = c.attrib.get("t", "")
+                    v_el = next((el for el in c if el.tag.endswith("}v") or el.tag == "v"), None)
+                    if v_el is None or v_el.text is None:
+                        if t == "inlineStr":
+                            val = "".join(el.text or "" for el in c.iter() if el.tag.endswith("}t") or el.tag == "t")
+                        else:
+                            continue
+                    elif t == "s":
+                        val = shared_strings[int(v_el.text)]
+                    else:
+                        val = v_el.text
+                    vals[col_letters] = val
+
+                ym = str(vals.get("A", "")).strip()
+                debit_raw = str(vals.get("B", "")).replace(",", "").strip()
+                if re.match(r"^\d{4}-\d{2}$", ym):
+                    try:
+                        debit_val = float(debit_raw)
+                        if debit_val > 0:
+                            records[ym] = debit_val
+                    except ValueError:
+                        pass
+
+            if records:
+                latest_ym = max(records.keys())
+                y, m = map(int, latest_ym.split("-"))
+                prev_ym = f"{y - 1:04d}-{m:02d}"
+                if prev_ym in records and records[prev_ym] > 0:
+                    yoy = round(((records[latest_ym] / records[prev_ym]) - 1.0) * 100.0, 2)
+                    return yoy, f"자동(FINRA {latest_ym[2:]})"
+    except Exception as e:
+        print(f"  [참고] FINRA Margin Debt 조회 실패 -> 백업값 사용 ({e})")
+    return fallback_val, "수동/월간"
 
 
 def fetch_vix(fallback_val):
@@ -197,7 +291,6 @@ def fetch_finviz_market_breadth(fb_200, fb_50):
         res = requests.get("https://finviz.com/", headers=HEADERS, timeout=15)
         if res.status_code == 200:
             text = res.text
-            # Finviz 메인 HTML에 SMA50 / SMA200 Above % 텍스트가 포함되는 경우 추출
             m50 = re.search(r"SMA50.*?Above\s*([0-9]+(?:\.[0-9]+)?)%", text, re.S | re.I)
             m200 = re.search(r"SMA200.*?Above\s*([0-9]+(?:\.[0-9]+)?)%", text, re.S | re.I)
             if m50 and m200:
@@ -209,7 +302,6 @@ def fetch_finviz_market_breadth(fb_200, fb_50):
 
 def fetch_aaii_spread(fallback_val):
     """AAII Sentiment Survey 공개 페이지에서 이번 주 Bull-Bear Spread 추출 (3중 검증)"""
-    import html
     try:
         res = requests.get("https://www.aaii.com/sentimentsurvey", headers=HEADERS, timeout=15)
         if res.status_code == 200:
@@ -303,7 +395,7 @@ def run_update():
     con_cfg = config["contrarian_manual_fallback"]
     stocks = config["stocks"]
 
-    # 1) 모든 종목 + SPY 일봉 한 번에 다운로드 (최근 1년치 -> SMA200, SMA50, RSI14 충분)
+    # 1) 모든 종목 + SPY 일봉 한 번에 다운로드
     fetch_tickers = list({s.get("fetch_ticker", s["ticker"]) for s in stocks} | {"SPY"})
     print(f"[1/4] {len(fetch_tickers)}개 종목 주가·차트 데이터 수집 중...")
     raw_df = yf.download(fetch_tickers, period="15mo", interval="1d", group_by="ticker", auto_adjust=True, progress=False)
@@ -318,7 +410,7 @@ def run_update():
         except Exception:
             return pd.Series(dtype=float)
 
-    # 2) 시장 지표 계산 (SPY 연동 시장 P/E + Finviz 시장 이평선 상회 비율)
+    # 2) 시장 지표 계산
     print("[2/4] 시장 지표 및 역발상 판독기 수집 중...")
     spy_series = get_close_series("SPY")
     if not spy_series.empty:
@@ -337,12 +429,12 @@ def run_update():
     mkt_sma200_score = score_market_sma(sma200_pct)
     mkt_sma50_score = score_market_sma(sma50_pct)
 
-    # 3) 역발상 판독기 5대 지표 수집
+    # 3) 역발상 판독기 5대 지표 수집 (5종 모두 자동 수집 + 백업)
     vix_val, vix_src = fetch_vix(con_cfg["vix"])
     hy_val, hy_low, hy_high3m, hy_src = fetch_fred_hy_spread(con_cfg["hy_spread"], con_cfg["hy_spread_1y_low"])
     bb_val, bb_src = fetch_aaii_spread(con_cfg["bull_bear_spread"])
     pc_val, pc_src = fetch_cboe_put_call(con_cfg["put_call_ratio"])
-    md_val, md_src = con_cfg["margin_debt_yoy"], "수동/월간"
+    md_val, md_src = fetch_finra_margin_debt(con_cfg["margin_debt_yoy"])
 
     ovr = con_cfg.get("manual_scores_override", {})
     if ovr.get("enabled"):
@@ -359,8 +451,9 @@ def run_update():
         s_hy = score_hy_spread(hy_val, hy_low, hy_high3m)
 
     contrarian_total = round((s_bb + s_pc + s_vix + s_md + s_hy) / 5.0, 2)
+    print(f"  -> AAII: {bb_val}% ({bb_src}) | P/C: {pc_val} ({pc_src}) | VIX: {vix_val} ({vix_src}) | Margin: {md_val}% ({md_src}) | HY: {hy_val}% ({hy_src})")
 
-    # 4) 개별 종목 20개 채점
+    # 4) 개별 종목 채점
     print("[3/4] 개별 종목 차트·적정주가·종합 점수 채점 중...")
     items = []
     for s in stocks:
@@ -388,20 +481,16 @@ def run_update():
             sma200_disp = 0.0
             rsi_val = 50.0
 
-        # Koyfin 기준 P/E에 주가 변동률 연동 (매일 현재 P/E 자동 추적)
         cur_pe = round(s["base_pe"] * (cur_price / s["base_price"]), 2) if s["base_price"] else s["base_pe"]
 
-        # Yahoo Finance PEG 조회
         yf_obj = yf.Ticker(ftkr)
         peg_val, peg_src = fetch_yahoo_peg(yf_obj, s["fallback_peg"], s["is_etf"])
 
-        # 차트 판독 점수 (엑셀 원본과 동일하게 4항목 평균: 시장200 + 시장50 + 종목200 + RSI)
         sc_sma50 = score_sma50(sma50_disp)
         sc_sma200 = score_sma200(sma200_disp)
         sc_rsi = score_rsi(rsi_val)
         sc_chart = round((mkt_sma200_score + mkt_sma50_score + sc_sma200 + sc_rsi) / 4.0, 2)
 
-        # 적정주가 판독 점수
         sc_pe = score_pe_band(cur_pe, s["pe_band_low"], s["pe_band_avg"])
         sc_peg = score_peg(peg_val)
         if s["is_etf"] or s["target_price"] is None:
@@ -448,7 +537,6 @@ def run_update():
             "note": s.get("note", "")
         })
 
-    # KST 기준 오늘 날짜로 스냅샷 기록
     kst_now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9)))
     today_str = kst_now.strftime("%Y-%m-%d")
     updated_str = kst_now.strftime("%Y-%m-%d %H:%M KST")
@@ -478,7 +566,6 @@ def run_update():
         "items": items
     }
 
-    # 동일 날짜 스냅샷이 있으면 교체, 없으면 추가
     snapshots = [snap for snap in history.get("snapshots", []) if snap.get("date") != today_str]
     snapshots.append(new_snapshot)
     snapshots.sort(key=lambda x: x["date"])
