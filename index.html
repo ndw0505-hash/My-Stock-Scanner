@@ -227,7 +227,7 @@
         <div class="form-field"><label>AAII Bull/Bear Spread (%)</label><input type="number" step="0.1" id="mBullBear" /></div>
         <div class="form-field"><label>Equity Put/Call Ratio</label><input type="number" step="0.01" id="mPutCall" /></div>
         <div class="form-field"><label>VIX 백업값</label><input type="number" step="0.1" id="mVix" /></div>
-        <div class="form-field"><label>FINRA Margin Debt YoY (%)</label><input type="number" step="0.1" id="mMargin" /></div>
+        <div class="form-field"><label>FINRA Margin Debt 전년비 (%)</label><input type="number" step="0.1" id="mMargin" /></div>
         <div class="form-field"><label>HY Spread 백업값 (%)</label><input type="number" step="0.01" id="mHy" /></div>
         <div class="form-field"><label>시장 P/E 기준값</label><input type="number" step="0.1" id="mMktPe" /></div>
       </div>
@@ -263,13 +263,20 @@
       function initSelectors() {
         const dateSel = document.getElementById("dateSelect");
         dateSel.innerHTML = "";
-        snapshots.forEach((s, idx) => {
+        if (snapshots.length === 0) {
           const opt = document.createElement("option");
-          opt.value = idx;
-          opt.textContent = `${s.date} (${s.items.length}종목)`;
-          if (idx === currentIdx) opt.selected = true;
+          opt.value = "0";
+          opt.textContent = "수집 대기 중";
           dateSel.appendChild(opt);
-        });
+        } else {
+          snapshots.forEach((s, idx) => {
+            const opt = document.createElement("option");
+            opt.value = idx;
+            opt.textContent = `${s.date} (${s.items.length}종목)`;
+            if (idx === currentIdx) opt.selected = true;
+            dateSel.appendChild(opt);
+          });
+        }
         dateSel.addEventListener("change", (e) => {
           currentIdx = parseInt(e.target.value, 10);
           renderAll();
@@ -336,7 +343,7 @@
           { name: "Bull/Bear", val: c.bull_bear.value + "%", score: c.bull_bear.score, src: c.bull_bear.source },
           { name: "Put/Call", val: c.put_call.value, score: c.put_call.score, src: c.put_call.source },
           { name: "VIX 지수", val: c.vix.value, score: c.vix.score, src: c.vix.source },
-          { name: "Margin YoY", val: c.margin_debt.value + "%", score: c.margin_debt.score, src: c.margin_debt.source },
+          { name: "Margin Debt", val: c.margin_debt.value + "%", score: c.margin_debt.score, src: c.margin_debt.source },
           { name: "HY Spread", val: c.hy_spread.value + "%", score: c.hy_spread.score, src: c.hy_spread.source }
         ];
         document.getElementById("macroStrip").innerHTML = boxes.map(b => {
@@ -357,7 +364,7 @@
       }
 
       function renderQuadrant(snap) {
-        const W = 560, H = 320, pad = { t: 20, r: 24, b: 38, l: 42 };
+        const W = 600, H = 360, pad = { t: 26, r: 36, b: 42, l: 44 };
         const plotW = W - pad.l - pad.r;
         const plotH = H - pad.t - pad.b;
         const mapX = (v) => pad.l + ((Math.max(1, Math.min(5, v)) - 1) / 4) * plotW;
@@ -369,29 +376,130 @@
           const x = mapX(i), y = mapY(i);
           gridLines += `<line x1="${x}" y1="${pad.t}" x2="${x}" y2="${pad.t+plotH}" stroke="#23324f" stroke-dasharray="3,3"/>`;
           gridLines += `<line x1="${pad.l}" y1="${y}" x2="${pad.l+plotW}" y2="${y}" stroke="#23324f" stroke-dasharray="3,3"/>`;
-          gridLines += `<text x="${x}" y="${H-16}" fill="#94a3b8" font-size="11" text-anchor="middle">${i}</text>`;
+          gridLines += `<text x="${x}" y="${H-18}" fill="#94a3b8" font-size="11" text-anchor="middle">${i}</text>`;
           gridLines += `<text x="${pad.l-10}" y="${y+4}" fill="#94a3b8" font-size="11" text-anchor="end">${i}</text>`;
         }
 
-        // Prevent exact overlapping labels slightly
-        const seen = {};
-        const dots = snap.items.map(it => {
-          const key = `${it.scores.chart.toFixed(2)}_${it.scores.valuation.toFixed(2)}`;
-          const count = seen[key] || 0;
-          seen[key] = count + 1;
-          const jitterX = (count % 3) * 8 - (count > 0 ? 4 : 0);
-          const jitterY = Math.floor(count / 3) * 10;
-          const cx = mapX(it.scores.chart) + jitterX;
-          const cy = mapY(it.scores.valuation) + jitterY;
+        // 1) 동일 좌표에 몰린 점들을 원형 링으로 미세 분산
+        const groups = {};
+        snap.items.forEach((it, idx) => {
+          const k = `${it.scores.chart.toFixed(2)}_${it.scores.valuation.toFixed(2)}`;
+          if (!groups[k]) groups[k] = [];
+          groups[k].push(idx);
+        });
+
+        const nodes = snap.items.map((it, idx) => {
+          const k = `${it.scores.chart.toFixed(2)}_${it.scores.valuation.toFixed(2)}`;
+          const g = groups[k];
+          const posI = g.indexOf(idx);
+          const bx = mapX(it.scores.chart);
+          const by = mapY(it.scores.valuation);
+          let dx = 0, dy = 0;
+          if (g.length > 1) {
+            const radius = g.length <= 3 ? 8.5 : 11.5;
+            const angle = -Math.PI / 2 + (2 * Math.PI * posI) / g.length;
+            dx = Math.cos(angle) * radius;
+            dy = Math.sin(angle) * radius;
+          }
+          return {
+            it,
+            x: bx + dx,
+            y: by + dy,
+            r: it.holding ? 6.5 : 5.2,
+            lw: it.ticker.length * 6.8 + 10,
+            lh: 15
+          };
+        });
+
+        // 2) 2D 충돌 회피 라벨 배치 (라벨끼리 & 점과 절대 겹치지 않도록 자동 탐색)
+        const boxesOverlap = (a, b, m = 2.5) => !(
+          a.x2 + m <= b.x1 || b.x2 + m <= a.x1 || a.y2 + m <= b.y1 || b.y2 + m <= a.y1
+        );
+        const boxHitsDot = (box, dot, m = 2.0) => {
+          const cx = Math.max(box.x1, Math.min(dot.x, box.x2));
+          const cy = Math.max(box.y1, Math.min(dot.y, box.y2));
+          return ((dot.x - cx) ** 2 + (dot.y - cy) ** 2) < ((dot.r + m) ** 2);
+        };
+
+        const dirs = [
+          [1, 0], [1, -0.55], [1, 0.55], [-1, 0], [-1, -0.55], [-1, 0.55],
+          [0, -1], [0, 1], [0.7, -0.9], [0.7, 0.9], [-0.7, -0.9], [-0.7, 0.9]
+        ];
+        const radii = [14, 24, 36, 48, 62, 78];
+        const placedBoxes = [];
+
+        const placements = nodes.map(node => {
+          let best = null;
+          let bestCost = 1e9;
+          for (const rad of radii) {
+            for (const [ux, uy] of dirs) {
+              const norm = Math.hypot(ux, uy);
+              const ox = (ux / norm) * (rad + (Math.abs(ux) > 0.3 ? node.lw / 2 : 0));
+              const oy = (uy / norm) * (rad + (Math.abs(uy) > 0.3 ? node.lh / 2 : 0));
+              const lx = node.x + ox;
+              const ly = node.y + oy;
+              const box = {
+                x1: lx - node.lw / 2,
+                y1: ly - node.lh / 2,
+                x2: lx + node.lw / 2,
+                y2: ly + node.lh / 2,
+                cx: lx,
+                cy: ly
+              };
+              if (box.x1 < pad.l + 2 || box.x2 > W - 4 || box.y1 < 4 || box.y2 > H - pad.b + 4) continue;
+              let lblHits = 0;
+              for (const pb of placedBoxes) if (boxesOverlap(box, pb, 2.5)) lblHits++;
+              let dotHits = 0;
+              for (const dn of nodes) if (boxHitsDot(box, dn, 2.0)) dotHits++;
+              const dist = Math.hypot(lx - node.x, ly - node.y);
+              const cost = lblHits * 10000 + dotHits * 1500 + dist;
+              if (cost < bestCost) {
+                bestCost = cost;
+                best = { box, lblHits, dotHits, dist };
+              }
+            }
+            if (best && best.lblHits === 0 && best.dotHits === 0) break;
+          }
+          if (!best) {
+            const lx = Math.min(W - node.lw / 2 - 4, node.x + 16 + node.lw / 2);
+            const ly = node.y;
+            best = {
+              box: { x1: lx - node.lw / 2, y1: ly - node.lh / 2, x2: lx + node.lw / 2, y2: ly + node.lh / 2, cx: lx, cy: ly },
+              dist: 20
+            };
+          }
+          placedBoxes.push(best.box);
+          return { node, box: best.box, dist: best.dist };
+        });
+
+        const leadersSvg = placements.map(({ node, box, dist }) => {
+          if (dist <= 16) return "";
+          const tx = Math.max(box.x1, Math.min(node.x, box.x2));
+          const ty = Math.max(box.y1, Math.min(node.y, box.y2));
+          return `<line x1="${node.x.toFixed(1)}" y1="${node.y.toFixed(1)}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}" stroke="#64748b" stroke-width="0.9" stroke-opacity="0.72" />`;
+        }).join("");
+
+        const dotsSvg = placements.map(({ node }) => {
+          const it = node.it;
           const j = judgeInfo(it.scores.total);
-          const stroke = it.holding ? "#ffffff" : "none";
-          const sw = it.holding ? 2 : 0;
+          const stroke = it.holding ? "#ffffff" : "#0b101b";
+          const sw = it.holding ? 2 : 1;
           return `
             <g class="q-dot" data-ticker="${it.ticker}" style="cursor:pointer">
-              <circle cx="${cx}" cy="${cy}" r="${it.holding ? 7 : 5.5}" fill="${j.color}" fill-opacity="0.85" stroke="${stroke}" stroke-width="${sw}">
+              <circle cx="${node.x.toFixed(1)}" cy="${node.y.toFixed(1)}" r="${node.r}" fill="${j.color}" fill-opacity="0.92" stroke="${stroke}" stroke-width="${sw}">
                 <title>${it.ticker} (${it.name}) | 차트 ${it.scores.chart} / 적정주가 ${it.scores.valuation} / 종합 ${it.scores.total}</title>
               </circle>
-              <text x="${cx + 8}" y="${cy + 3}" fill="#e2e8f0" font-size="10" font-weight="${it.holding ? 800 : 500}">${it.ticker}</text>
+            </g>
+          `;
+        }).join("");
+
+        const labelsSvg = placements.map(({ node, box }) => {
+          const it = node.it;
+          const isHold = it.holding;
+          return `
+            <g class="q-dot" data-ticker="${it.ticker}" style="cursor:pointer">
+              <rect x="${box.x1.toFixed(1)}" y="${box.y1.toFixed(1)}" width="${node.lw.toFixed(1)}" height="${node.lh}" rx="4" fill="#0b101b" fill-opacity="0.82" stroke="${isHold ? '#60a5fa' : '#263554'}" stroke-width="${isHold ? 1 : 0.7}" />
+              <text x="${box.cx.toFixed(1)}" y="${(box.cy + 3.5).toFixed(1)}" fill="${isHold ? '#ffffff' : '#e2e8f0'}" font-size="10" font-weight="${isHold ? 800 : 600}" text-anchor="middle">${it.ticker}</text>
             </g>
           `;
         }).join("");
@@ -405,9 +513,11 @@
             <line x1="${pad.l}" y1="${midY}" x2="${pad.l+plotW}" y2="${midY}" stroke="#475569" stroke-width="1.2"/>
             <text x="${pad.l+8}" y="${pad.t+plotH-8}" fill="#34d399" font-size="11" font-weight="700">매수 기회 (저평가·눌림)</text>
             <text x="${pad.l+plotW-8}" y="${pad.t+16}" fill="#f87171" font-size="11" font-weight="700" text-anchor="end">과열·광기 (분할매도)</text>
-            <text x="${pad.l + plotW/2}" y="${H-2}" fill="#94a3b8" font-size="11" text-anchor="middle">차트 판독기 점수 (1~5) →</text>
+            <text x="${pad.l + plotW/2}" y="${H-3}" fill="#94a3b8" font-size="11" text-anchor="middle">차트 판독기 점수 (1~5) →</text>
             <text x="12" y="${pad.t + plotH/2}" fill="#94a3b8" font-size="11" text-anchor="middle" transform="rotate(-90 12 ${pad.t + plotH/2})">적정주가 점수 (1~5) →</text>
-            ${dots}
+            ${leadersSvg}
+            ${dotsSvg}
+            ${labelsSvg}
           </svg>
         `;
 
@@ -515,6 +625,10 @@
         });
 
         const tbody = document.getElementById("stockTbody");
+        if (rows.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:24px;">조건에 맞는 종목이 없습니다.</td></tr>`;
+          return;
+        }
         tbody.innerHTML = rows.map(it => {
           const j = judgeInfo(it.scores.total);
           return `
@@ -596,7 +710,19 @@
 
       function renderAll() {
         const snap = snapshots[currentIdx];
-        if (!snap) return;
+        if (!snap) {
+          document.getElementById("metaSubtitle").textContent =
+            "초기화 완료 (15개 종목 · 보유 0개) · GitHub Actions 실행 후 오늘 데이터부터 누적됩니다.";
+          document.getElementById("kpiGrid").innerHTML = `
+            <div class="card"><div class="kpi-label">전체 종목 평균 점수</div><div class="kpi-val">-</div><div class="kpi-sub">수집 대기 중</div></div>
+            <div class="card"><div class="kpi-label">역발상 판독기 (시장 심리)</div><div class="kpi-val">-</div><div class="kpi-sub">수집 대기 중</div></div>
+            <div class="card"><div class="kpi-label">매수 관심 구간 (≤ 2.5점)</div><div class="kpi-val">-</div><div class="kpi-sub">수집 대기 중</div></div>
+            <div class="card"><div class="kpi-label">보유 종목 평균 (0개)</div><div class="kpi-val">-</div><div class="kpi-sub">보유 종목 없음</div></div>
+          `;
+          document.getElementById("stockTbody").innerHTML =
+            `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:24px;">GitHub Actions에서 Daily Stock Scanner Update를 실행하면 오늘 데이터가 채워집니다.</td></tr>`;
+          return;
+        }
         renderKPIs(snap);
         renderMacroStrip(snap);
         renderQuadrant(snap);
@@ -611,13 +737,13 @@
           document.querySelectorAll("#filterBtns button").forEach(b => b.classList.remove("active"));
           btn.classList.add("active");
           activeFilter = btn.getAttribute("data-filter");
-          renderTable(snapshots[currentIdx]);
+          if (snapshots[currentIdx]) renderTable(snapshots[currentIdx]);
         });
       });
 
       document.getElementById("searchInput").addEventListener("input", (e) => {
         searchQuery = e.target.value.trim();
-        renderTable(snapshots[currentIdx]);
+        if (snapshots[currentIdx]) renderTable(snapshots[currentIdx]);
       });
 
       document.querySelectorAll("th[data-sort]").forEach(th => {
@@ -625,7 +751,7 @@
           const key = th.getAttribute("data-sort");
           if (sortKey === key) sortAsc = !sortAsc;
           else { sortKey = key; sortAsc = (key === "ticker" || key === "sector" || key === "total"); }
-          renderTable(snapshots[currentIdx]);
+          if (snapshots[currentIdx]) renderTable(snapshots[currentIdx]);
         });
       });
 

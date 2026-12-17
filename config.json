@@ -2,7 +2,8 @@
   "meta": {
     "title": "동원님 매매 판독기",
     "baseline_date": "2026-10-11",
-    "description": "분기 1회 Koyfin 5년 P/E 밴드·목표주가만 갱신하면 매일 주가·이격도·RSI·현재P/E·PEG·역발상 지표를 자동 채점합니다."
+    "tracking_start_date": "2026-12-17",
+    "description": "2026-12-17부터 15개 종목 기준으로 새로 누적합니다. 분기 1회 Koyfin 5년 P/E 밴드·목표주가(base_price/base_pe 쌍 포함)만 갱신하면 매일 자동 채점됩니다."
   },
   "market_baseline": {
     "market_pe_base": 22.9,
@@ -11,11 +12,11 @@
     "manual_market_sma50_pct": 52.0
   },
   "contrarian_manual_fallback": {
-    "bull_bear_spread": 5.0,
-    "put_call_ratio": 0.65,
-    "vix": 14.5,
-    "margin_debt_yoy": 25.0,
-    "hy_spread": 3.2,
+    "bull_bear_spread": -1.0,
+    "put_call_ratio": 0.69,
+    "vix": 21.93,
+    "margin_debt_yoy": 22.36,
+    "hy_spread": 3.91,
     "hy_spread_1y_low": 2.8,
     "manual_scores_override": {
       "enabled": false,
@@ -32,7 +33,7 @@
       "fetch_ticker": "NVDA",
       "name": "엔비디아",
       "sector": "기술",
-      "holding": true,
+      "holding": false,
       "is_etf": false,
       "pe_band_low": 17.5,
       "pe_band_avg": 34.6,
@@ -48,7 +49,7 @@
       "fetch_ticker": "TSLA",
       "name": "테슬라",
       "sector": "기술",
-      "holding": true,
+      "holding": false,
       "is_etf": false,
       "pe_band_low": 20.3,
       "pe_band_avg": 83.1,
@@ -108,22 +109,6 @@
       "note": "26/3분기 실적 기준"
     },
     {
-      "ticker": "GOOGL",
-      "fetch_ticker": "GOOGL",
-      "name": "알파벳",
-      "sector": "기술",
-      "holding": false,
-      "is_etf": false,
-      "pe_band_low": 16.2,
-      "pe_band_avg": 21.7,
-      "base_price": 351.66,
-      "base_pe": 25.0,
-      "fallback_peg": 1.25,
-      "target_price": 1766.19,
-      "etf_fixed_upside_score": null,
-      "note": "26/3분기 실적 기준"
-    },
-    {
       "ticker": "AMZN",
       "fetch_ticker": "AMZN",
       "name": "아마존",
@@ -152,38 +137,6 @@
       "base_pe": 32.7,
       "fallback_peg": 1.58,
       "target_price": 4950.96,
-      "etf_fixed_upside_score": null,
-      "note": "26/3분기 실적 기준"
-    },
-    {
-      "ticker": "ADBE",
-      "fetch_ticker": "ADBE",
-      "name": "어도비",
-      "sector": "기술",
-      "holding": false,
-      "is_etf": false,
-      "pe_band_low": 7.5,
-      "pe_band_avg": 24.3,
-      "base_price": 242.27,
-      "base_pe": 9.0,
-      "fallback_peg": 0.58,
-      "target_price": 1039.24,
-      "etf_fixed_upside_score": null,
-      "note": "26/3분기 실적 기준"
-    },
-    {
-      "ticker": "LNG",
-      "fetch_ticker": "LNG",
-      "name": "셰니어에너지",
-      "sector": "에너지",
-      "holding": false,
-      "is_etf": false,
-      "pe_band_low": 6.0,
-      "pe_band_avg": 15.9,
-      "base_price": 278.18,
-      "base_pe": 14.2,
-      "fallback_peg": 10.76,
-      "target_price": -169.42,
       "etf_fixed_upside_score": null,
       "note": "26/3분기 실적 기준"
     },
@@ -252,22 +205,6 @@
       "note": "배당률 보기"
     },
     {
-      "ticker": "COIN",
-      "fetch_ticker": "COIN",
-      "name": "코인베이스글로벌",
-      "sector": "코인",
-      "holding": true,
-      "is_etf": false,
-      "pe_band_low": 19.6,
-      "pe_band_avg": 49.1,
-      "base_price": 179.39,
-      "base_pe": 153.1,
-      "fallback_peg": 2.37,
-      "target_price": -82.91,
-      "etf_fixed_upside_score": null,
-      "note": "코인관련 주"
-    },
-    {
       "ticker": "MSTR",
       "fetch_ticker": "MSTR",
       "name": "마이크로스트래티지",
@@ -300,23 +237,7 @@
       "note": "26/3분기 실적 기준"
     },
     {
-      "ticker": "SMH",
-      "fetch_ticker": "SMH",
-      "name": "ETF",
-      "sector": "AI 반도체",
-      "holding": false,
-      "is_etf": true,
-      "pe_band_low": 13.5,
-      "pe_band_avg": 24.1,
-      "base_price": 603.33,
-      "base_pe": 18.9,
-      "fallback_peg": 2.0,
-      "target_price": null,
-      "etf_fixed_upside_score": 3,
-      "note": "ETF"
-    },
-    {
-      "ticker": "QQQM",
+      "ticker": "QQQ",
       "fetch_ticker": "QQQ",
       "name": "ETF",
       "sector": "빅테크",
