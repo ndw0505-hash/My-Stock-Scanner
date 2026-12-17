@@ -11,7 +11,7 @@ window.SCANNER_HISTORY = {
   "snapshots": [
     {
       "date": "2026-12-17",
-      "updated_at": "2026-12-17 22:55 KST",
+      "updated_at": "2026-12-17 23:00 KST",
       "market": {
         "market_pe": 20.48,
         "market_pe_score": 3,
@@ -22,7 +22,7 @@ window.SCANNER_HISTORY = {
         "sma50_pct": 52.0,
         "sma50_score": 3,
         "sma50_source": "수동/유지",
-        "btc_price": 45512.48
+        "btc_price": 45518.13
       },
       "contrarian": {
         "bull_bear": {
@@ -36,7 +36,7 @@ window.SCANNER_HISTORY = {
           "source": "자동(CBOE)"
         },
         "vix": {
-          "value": 22.19,
+          "value": 22.23,
           "score": 3,
           "source": "자동(Yahoo)"
         },
@@ -564,7 +564,7 @@ window.SCANNER_HISTORY = {
           "div_source": null,
           "mnav": 1.8,
           "mnav_source": "수동/기준",
-          "btc_price": 45512.48,
+          "btc_price": 45518.13,
           "scores": {
             "sma50": 1,
             "sma200": 1,
