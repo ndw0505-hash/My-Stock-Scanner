@@ -692,7 +692,7 @@
     },
     {
       "date": "2026-12-17",
-      "updated_at": "2026-12-17 21:51 KST",
+      "updated_at": "2026-12-17 21:58 KST",
       "market": {
         "market_pe": 20.48,
         "market_pe_score": 5,
@@ -716,7 +716,7 @@
           "source": "자동(CBOE)"
         },
         "vix": {
-          "value": 21.97,
+          "value": 21.94,
           "score": 3,
           "source": "자동(Yahoo)"
         },
