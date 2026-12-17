@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-동원님 매매 판독기 자동 수집 & 채점 엔진 v4 (로컬 PC / GitHub Actions 공용)
-- 1. 차트 판독기: yfinance 일봉 -> 50/200일 이격도, RSI(14) 계산 + Finviz 시장 이평선 상회비율 시도
-- 2. 적정주가 판독기: Koyfin 5년 P/E 밴드(분기 1회 config) + 주가 연동 현재 P/E + Yahoo Finance PEG + 목표주가 상승여력
-- 3. 역발상 판독기:
-    * Bull/Bear Spread: AAII 공개 페이지 3중 검증 파싱
-    * Put/Call Ratio: CBOE 일간 통계 파싱
-    * VIX: Yahoo Finance (^VIX)
-    * Margin Debt (YoY %): 1) FINRA 웹 HTML 테이블 -> 2) FINRA 공식 .xlsx (엑셀 날짜 시리얼/문자 모두 지원) -> 3) YCharts -> 백업
-    * HY Spread: 1) DBnomics(FRED 미러 API) -> 2) FRED CSV -> 3) FRED HTML -> 4) YCharts -> 백업
-- 결과: history.json 누적 저장 + data.js 갱신 (index.html에서 즉시 시각화)
+동원님 매매 판독기 자동 수집 & 채점 엔진 v5 (로컬 PC / GitHub Actions 공용)
+- 시장 비중 구조: 기존 유지 (차트·적정주가·역발상 1/3씩, 차트 내 시장이평 2개, 적정주가 내 시장 P/E 1개)
+- P/E 밴드 상한 완화: 5년 저점 ~ (5년 평균 × 1.2)
+- 종목 성격별 4그룹 맞춤 판독:
+    * growth (성장·빅테크 9종목): 기존 3대 판독기 + 목표주가 적정배수 PER 60배 캡 적용
+    * dividend (배당·리츠 3종목): PEG·성장 목표가 제외 -> 시장 P/E + P/E 밴드(평균×1.2) + 5년 평균 대비 현재 배당률 (3항목)
+    * etf (지수 ETF 2종목): 차트 RSI 30 이하 공포 완화 + 적정주가는 시장 P/E + ETF P/E 밴드(평균×1.2) (2항목)
+    * crypto (코인주 MSTR): 적자 목표가·P/E·PEG 제외 -> 시장 P/E + mNAV 기준 (2항목)
+- 역발상 판독기: AAII(3중) · CBOE Put/Call · VIX · FINRA Margin Debt(3중) · FRED HY Spread(4중)
 """
 
 import os
@@ -44,7 +43,7 @@ MONTH_MAP = {
 
 
 # ==========================================================
-# 엑셀 1~5점 판독 수식 (원본 엑셀과 100% 동일)
+# 1~5점 판독 수식 (v5: P/E 상한 평균×1.2 + 종목 성격별 기준)
 # ==========================================================
 def score_market_sma(pct):
     if pct >= 80: return 5
@@ -78,8 +77,17 @@ def score_rsi(rsi):
     return 1
 
 
+def score_rsi_etf(rsi):
+    # 지수 ETF(QQQ·SPY) 전용: RSI 30 이하 공포(1), 30~40 불안(2), 40~60 중립(3), 60~70 과열(4), 70~ 광기(5)
+    if rsi >= 70: return 5
+    if rsi >= 60: return 4
+    if rsi > 40: return 3
+    if rsi > 30: return 2
+    return 1
+
+
 def score_market_pe(mpe):
-    # 시장 P/E 새 기준: 22~(5 광기), 21~22(4 과열), 19~21(3 중립), 18~19(2 불안), ~18(1 공포)
+    # 시장 P/E 기준: 22~(5 광기), 21~22(4 과열), 19~21(3 중립), 18~19(2 불안), ~18(1 공포)
     if mpe >= 22: return 5
     if mpe >= 21: return 4
     if mpe >= 19: return 3
@@ -87,10 +95,12 @@ def score_market_pe(mpe):
     return 1
 
 
-def score_pe_band(cur_pe, low, avg):
-    if avg == low:
+def score_pe_band(cur_pe, low, avg, upper_mult=1.2):
+    # P/E 밴드 상한 = 5년 평균 × 1.2 (평균 부근이 중립 3점, 평균×1.2 이상이 광기 5점)
+    upper = avg * upper_mult
+    if upper <= low:
         return 3
-    pos = (cur_pe - low) / (avg - low)
+    pos = (cur_pe - low) / (upper - low)
     if pos >= 1.0: return 5
     if pos >= 0.8: return 4
     if pos >= 0.6: return 3
@@ -112,6 +122,27 @@ def score_upside(upside_ratio):
     if upside_ratio >= 0.05: return 3
     if upside_ratio >= 0.00: return 4
     return 5
+
+
+def score_dividend_yield(cur_yield, avg_5y_yield):
+    # 배당·리츠 전용: 배당률이 5년 평균보다 높을수록 저평가(1점 공포·매수), 낮을수록 고평가(5점 광기·매도)
+    if not avg_5y_yield or avg_5y_yield <= 0:
+        return 3
+    ratio = cur_yield / avg_5y_yield
+    if ratio >= 1.20: return 1
+    if ratio >= 1.08: return 2
+    if ratio >= 0.92: return 3
+    if ratio >= 0.80: return 4
+    return 5
+
+
+def score_mnav(mnav):
+    # 코인주(MSTR) 전용 mNAV 기준: 3.0~ 광기(5), 2.2~3.0 과열(4), 1.5~2.2 중립(3), 1.1~1.5 불안(2), ~1.1 공포(1)
+    if mnav >= 3.0: return 5
+    if mnav >= 2.2: return 4
+    if mnav >= 1.5: return 3
+    if mnav >= 1.1: return 2
+    return 1
 
 
 def score_bull_bear(spread):
@@ -212,7 +243,6 @@ def normalize_year_month(raw_val):
 
 
 def parse_finra_xlsx_bytes(raw_bytes):
-    """추가 패키지 없이 FINRA margin-statistics.xlsx에서 최신 YoY(%) 계산"""
     with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
         shared_strings = []
         if "xl/sharedStrings.xml" in zf.namelist():
@@ -271,7 +301,6 @@ def parse_finra_xlsx_bytes(raw_bytes):
 
 
 def parse_finra_html_table(raw_html):
-    """FINRA 마진 통계 페이지의 HTML 테이블에서 직접 월별 Debit Balance 추출"""
     records = {}
     for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", raw_html, flags=re.S | re.I):
         cells = re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", tr, flags=re.S | re.I)
@@ -297,10 +326,9 @@ def parse_finra_html_table(raw_html):
 
 
 # ==========================================================
-# 외부 시장/역발상 데이터 수집기 (4중 다중 백업)
+# 외부 시장/역발상/종목 데이터 수집기
 # ==========================================================
 def fetch_fred_hy_spread(fallback_val, fallback_low):
-    """HY Spread (BAMLH0A0HYM2): 1) DBnomics API -> 2) FRED CSV -> 3) FRED HTML -> 4) YCharts -> 백업"""
     try:
         db_url = "https://api.dbnomics.world/v22/series/FRED/BAMLH0A0HYM2?observations=1"
         res = requests.get(db_url, headers=HEADERS, timeout=20)
@@ -363,9 +391,7 @@ def fetch_fred_hy_spread(fallback_val, fallback_low):
 
 
 def fetch_finra_margin_debt(fallback_val):
-    """FINRA Margin Debt YoY(%): 1) FINRA 웹페이지 HTML 테이블 -> 2) FINRA 공식 .xlsx -> 3) YCharts -> 백업"""
     discovered_xlsx_url = None
-
     finra_page = "https://www.finra.org/rules-guidance/key-topics/margin-accounts/margin-statistics"
     try:
         res = requests.get(finra_page, headers=HEADERS, timeout=25)
@@ -490,11 +516,8 @@ def fetch_cboe_put_call(fallback_val):
     return fallback_val, "수동/유지"
 
 
-def fetch_yahoo_peg(ticker_obj, fallback_peg, is_etf):
-    if is_etf:
-        return fallback_peg, "ETF고정"
+def fetch_yahoo_peg(info, fallback_peg):
     try:
-        info = ticker_obj.info or {}
         for key in ("trailingPegRatio", "pegRatio"):
             val = info.get(key)
             if val is not None and isinstance(val, (int, float)) and val > 0 and not math.isnan(val):
@@ -504,12 +527,102 @@ def fetch_yahoo_peg(ticker_obj, fallback_peg, is_etf):
     return fallback_peg, "수동/유지"
 
 
+def fetch_dividend_metrics(ticker_obj, info, cur_price, fallback_yield, fallback_5y_avg):
+    """배당·리츠 종목의 현재 배당수익률(%)과 5년 평균 배당수익률(%) 조회"""
+    cur_yield = None
+    src = "수동/유지"
+
+    # 1순위: 최근 365일 실제 지급 배당금 합계 / 현재가 (단위 혼동 0%)
+    try:
+        divs = ticker_obj.dividends
+        if divs is not None and len(divs) > 0 and cur_price > 0:
+            cutoff = pd.Timestamp.now(tz=divs.index.tz) - pd.Timedelta(days=366)
+            last_yr = divs[divs.index >= cutoff]
+            if len(last_yr) > 0:
+                annual_div = float(last_yr.sum())
+                y_pct = round((annual_div / cur_price) * 100.0, 2)
+                if 0.2 <= y_pct <= 25.0:
+                    cur_yield = y_pct
+                    src = "자동(Yahoo)"
+    except Exception:
+        pass
+
+    # 2순위: Yahoo info dividendRate / 현재가
+    if cur_yield is None and cur_price > 0:
+        try:
+            rate = info.get("dividendRate")
+            if rate is not None and isinstance(rate, (int, float)) and rate > 0 and not math.isnan(rate):
+                y_pct = round((float(rate) / cur_price) * 100.0, 2)
+                if 0.2 <= y_pct <= 25.0:
+                    cur_yield = y_pct
+                    src = "자동(Yahoo)"
+        except Exception:
+            pass
+
+    # 3순위: Yahoo trailingAnnualDividendYield (0.055 또는 5.5 정규화)
+    if cur_yield is None:
+        try:
+            raw_y = info.get("trailingAnnualDividendYield")
+            if raw_y is not None and isinstance(raw_y, (int, float)) and raw_y > 0 and not math.isnan(raw_y):
+                y_pct = round(float(raw_y) * 100.0 if raw_y <= 0.30 else float(raw_y), 2)
+                if 0.2 <= y_pct <= 25.0:
+                    cur_yield = y_pct
+                    src = "자동(Yahoo)"
+        except Exception:
+            pass
+
+    if cur_yield is None:
+        cur_yield = fallback_yield
+
+    # 5년 평균 배당수익률: Yahoo Statistics fiveYearAvgDividendYield 우선, 없으면 config 기준값
+    avg_5y = fallback_5y_avg
+    try:
+        y5 = info.get("fiveYearAvgDividendYield")
+        if y5 is not None and isinstance(y5, (int, float)) and not math.isnan(y5):
+            y5_pct = round(float(y5) * 100.0 if 0 < y5 <= 0.30 else float(y5), 2)
+            if 0.3 <= y5_pct <= 20.0:
+                avg_5y = y5_pct
+    except Exception:
+        pass
+
+    return cur_yield, avg_5y, src
+
+
+def compute_mstr_mnav(mnav_cfg, mstr_price, btc_price):
+    """MSTR mNAV 계산: 보유 BTC·희석주식수 입력 시 BTC 시세 연동 자동 계산, 미입력 시 manual_mnav 사용"""
+    btc_holdings = mnav_cfg.get("btc_holdings")
+    shares_m = mnav_cfg.get("diluted_shares_m")
+    net_debt_m = float(mnav_cfg.get("net_debt_usd_m") or 0.0)
+    if (
+        btc_holdings and shares_m and btc_price and
+        btc_holdings > 0 and shares_m > 0 and btc_price > 0 and mstr_price > 0
+    ):
+        ev_m = max((mstr_price * float(shares_m)) + net_debt_m, 0.0)
+        btc_nav_m = (float(btc_holdings) * float(btc_price)) / 1_000_000.0
+        if btc_nav_m > 0:
+            return round(ev_m / btc_nav_m, 2), "자동(BTC연동)"
+    return round(float(mnav_cfg.get("manual_mnav") or 1.8), 2), "수동/기준"
+
+
+def resolve_growth_target(stock_cfg, default_cap=60.0):
+    """성장주 목표주가: eps_fwd & target_multiple_raw가 있으면 PER 상한(60배 캡) 자동 적용"""
+    cap = float(stock_cfg.get("target_pe_cap") or default_cap)
+    eps_fwd = stock_cfg.get("eps_fwd")
+    raw_mult = stock_cfg.get("target_multiple_raw")
+    if eps_fwd is not None and raw_mult is not None and eps_fwd > 0 and raw_mult > 0:
+        applied_mult = min(float(raw_mult), cap)
+        capped = float(raw_mult) > cap
+        return round(float(eps_fwd) * applied_mult, 2), round(applied_mult, 1), capped
+    tgt = stock_cfg.get("target_price")
+    return (round(float(tgt), 2) if tgt is not None else None), None, False
+
+
 # ==========================================================
 # 메인 실행 로직
 # ==========================================================
 def run_update():
     print("==============================================")
-    print("  동원님 매매 판독기 자동 수집 시작 (v4)")
+    print("  동원님 매매 판독기 자동 수집 시작 (v5)")
     print("==============================================")
 
     with open(CONFIG_PATH, "r", encoding="utf-8") as f:
@@ -521,12 +634,18 @@ def run_update():
     else:
         history = {"config_meta": config.get("meta", {}), "snapshots": []}
 
+    meta_cfg = config.get("meta", {})
+    pe_upper_mult = float(meta_cfg.get("pe_band_upper_multiplier", 1.2))
+    default_pe_cap = float(meta_cfg.get("growth_target_pe_cap", 60.0))
+
     mkt_cfg = config["market_baseline"]
     con_cfg = config["contrarian_manual_fallback"]
     stocks = config["stocks"]
 
-    fetch_tickers = list({s.get("fetch_ticker", s["ticker"]) for s in stocks} | {"SPY"})
-    print(f"[1/4] {len(fetch_tickers)}개 종목 주가·차트 데이터 수집 중...")
+    has_crypto = any(s.get("group") == "crypto" for s in stocks)
+    fetch_tickers = list({s.get("fetch_ticker", s["ticker"]) for s in stocks} | {"SPY"} | ({"BTC-USD"} if has_crypto else set()))
+
+    print(f"[1/4] {len(fetch_tickers)}개 티커 주가·차트 데이터 수집 중...")
     raw_df = yf.download(fetch_tickers, period="15mo", interval="1d", group_by="ticker", auto_adjust=True, progress=False)
 
     def get_close_series(tkr):
@@ -538,6 +657,12 @@ def run_update():
             return s
         except Exception:
             return pd.Series(dtype=float)
+
+    btc_price = None
+    if has_crypto:
+        btc_s = get_close_series("BTC-USD")
+        if not btc_s.empty:
+            btc_price = round(float(btc_s.iloc[-1]), 2)
 
     print("[2/4] 시장 지표 및 역발상 판독기 수집 중...")
     spy_series = get_close_series("SPY")
@@ -578,13 +703,14 @@ def run_update():
         s_hy = score_hy_spread(hy_val, hy_low, hy_high3m)
 
     contrarian_total = round((s_bb + s_pc + s_vix + s_md + s_hy) / 5.0, 2)
-    print(f"  -> AAII: {bb_val}% ({bb_src}) | P/C: {pc_val} ({pc_src}) | VIX: {vix_val} ({vix_src}) | Margin: {md_val}% ({md_src}) | HY: {hy_val}% ({hy_src}, 1Y저점 {hy_low}%)")
+    print(f"  -> 시장P/E: {market_pe} ({market_pe_score}점) | AAII: {bb_val}% ({bb_src}) | P/C: {pc_val} ({pc_src}) | VIX: {vix_val} ({vix_src}) | Margin: {md_val}% ({md_src}) | HY: {hy_val}% ({hy_src})")
 
-    print("[3/4] 개별 종목 차트·적정주가·종합 점수 채점 중...")
+    print("[3/4] 성격별 4그룹(성장·배당·ETF·코인) 개별 채점 중...")
     items = []
     for s in stocks:
         tkr = s["ticker"]
         ftkr = s.get("fetch_ticker", tkr)
+        grp = s.get("group") or ("etf" if s.get("is_etf") else "growth")
         closes = get_close_series(ftkr)
 
         if len(closes) >= 200:
@@ -607,27 +733,77 @@ def run_update():
             sma200_disp = 0.0
             rsi_val = 50.0
 
-        cur_pe = round(s["base_pe"] * (cur_price / s["base_price"]), 2) if s["base_price"] else s["base_pe"]
+        # 공통 P/E 밴드 상한 = 5년 평균 × 1.2
+        pe_low = float(s["pe_band_low"])
+        pe_avg = float(s["pe_band_avg"])
+        pe_upper = round(pe_avg * pe_upper_mult, 2)
+        cur_pe = round(s["base_pe"] * (cur_price / s["base_price"]), 2) if s.get("base_price") else s["base_pe"]
 
-        yf_obj = yf.Ticker(ftkr)
-        peg_val, peg_src = fetch_yahoo_peg(yf_obj, s["fallback_peg"], s["is_etf"])
-
+        # 차트 점수 (시장 200일 + 시장 50일 + 종목 200일 + RSI; ETF는 완화 RSI 적용)
         sc_sma50 = score_sma50(sma50_disp)
         sc_sma200 = score_sma200(sma200_disp)
-        sc_rsi = score_rsi(rsi_val)
+        sc_rsi = score_rsi_etf(rsi_val) if grp == "etf" else score_rsi(rsi_val)
         sc_chart = round((mkt_sma200_score + mkt_sma50_score + sc_sma200 + sc_rsi) / 4.0, 2)
 
-        sc_pe = score_pe_band(cur_pe, s["pe_band_low"], s["pe_band_avg"])
-        sc_peg = score_peg(peg_val)
-        if s["is_etf"] or s["target_price"] is None:
-            upside_pct = None
-            sc_up = s.get("etf_fixed_upside_score") or 3
-        else:
-            upside_ratio = (s["target_price"] - cur_price) / cur_price
-            upside_pct = round(upside_ratio * 100, 1)
-            sc_up = score_upside(upside_ratio)
+        # 성격별 적정주가(밸류에이션) 채점
+        sc_pe = None
+        peg_val, peg_src, sc_peg = None, None, None
+        target_price, applied_mult, target_capped = None, None, False
+        upside_pct, sc_up = None, None
+        div_yield, div_5y_avg, div_src, sc_div = None, None, None, None
+        mnav_val, mnav_src, sc_mnav = None, None, None
 
-        sc_val = round((market_pe_score + sc_pe + sc_peg + sc_up) / 4.0, 2)
+        if grp == "growth":
+            yf_obj = yf.Ticker(ftkr)
+            try:
+                info = yf_obj.info or {}
+            except Exception:
+                info = {}
+            sc_pe = score_pe_band(cur_pe, pe_low, pe_avg, pe_upper_mult)
+            peg_val, peg_src = fetch_yahoo_peg(info, s.get("fallback_peg", 1.5))
+            sc_peg = score_peg(peg_val)
+            target_price, applied_mult, target_capped = resolve_growth_target(s, default_pe_cap)
+            if target_price is not None and cur_price > 0:
+                upside_ratio = (target_price - cur_price) / cur_price
+                upside_pct = round(upside_ratio * 100, 1)
+                sc_up = score_upside(upside_ratio)
+            else:
+                sc_up = 3
+            sc_val = round((market_pe_score + sc_pe + sc_peg + sc_up) / 4.0, 2)
+
+        elif grp == "dividend":
+            yf_obj = yf.Ticker(ftkr)
+            try:
+                info = yf_obj.info or {}
+            except Exception:
+                info = {}
+            sc_pe = score_pe_band(cur_pe, pe_low, pe_avg, pe_upper_mult)
+            div_yield, div_5y_avg, div_src = fetch_dividend_metrics(
+                yf_obj,
+                info,
+                cur_price,
+                float(s.get("fallback_div_yield", 3.5)),
+                float(s.get("div_yield_5y_avg", 3.5)),
+            )
+            sc_div = score_dividend_yield(div_yield, div_5y_avg)
+            # 배당·리츠: 시장 P/E + P/E 밴드(평균×1.2) + 5년 평균 대비 배당수익률 (3항목 평균)
+            sc_val = round((market_pe_score + sc_pe + sc_div) / 3.0, 2)
+
+        elif grp == "etf":
+            sc_pe = score_pe_band(cur_pe, pe_low, pe_avg, pe_upper_mult)
+            # 지수 ETF: 임의 고정 PEG·목표가 제거 -> 시장 P/E + ETF P/E 밴드 (2항목 평균)
+            sc_val = round((market_pe_score + sc_pe) / 2.0, 2)
+
+        elif grp == "crypto":
+            mnav_val, mnav_src = compute_mstr_mnav(s.get("mnav_config", {}), cur_price, btc_price)
+            sc_mnav = score_mnav(mnav_val)
+            # 코인주(MSTR): 적자 목표가·P/E·PEG 제외 -> 시장 P/E + mNAV (2항목 평균)
+            sc_val = round((market_pe_score + sc_mnav) / 2.0, 2)
+
+        else:
+            sc_pe = score_pe_band(cur_pe, pe_low, pe_avg, pe_upper_mult)
+            sc_val = round((market_pe_score + sc_pe) / 2.0, 2)
+
         sc_total = round((sc_chart + sc_val + contrarian_total) / 3.0, 2)
 
         items.append({
@@ -635,19 +811,29 @@ def run_update():
             "fetch_ticker": ftkr,
             "name": s["name"],
             "sector": s["sector"],
+            "group": grp,
             "holding": s["holding"],
-            "is_etf": s["is_etf"],
+            "is_etf": (grp == "etf"),
             "price": cur_price,
             "sma50_disp": sma50_disp,
             "sma200_disp": sma200_disp,
             "rsi": rsi_val,
-            "pe_low": s["pe_band_low"],
-            "pe_avg": s["pe_band_avg"],
+            "pe_low": pe_low,
+            "pe_avg": pe_avg,
+            "pe_upper": pe_upper,
             "cur_pe": cur_pe,
             "peg": peg_val,
             "peg_source": peg_src,
-            "target_price": s["target_price"],
+            "target_price": target_price,
+            "target_applied_mult": applied_mult,
+            "target_capped": target_capped,
             "upside_pct": upside_pct,
+            "div_yield": div_yield,
+            "div_5y_avg": div_5y_avg,
+            "div_source": div_src,
+            "mnav": mnav_val,
+            "mnav_source": mnav_src,
+            "btc_price": btc_price if grp == "crypto" else None,
             "scores": {
                 "sma50": sc_sma50,
                 "sma200": sc_sma200,
@@ -656,6 +842,8 @@ def run_update():
                 "pe_band": sc_pe,
                 "peg": sc_peg,
                 "upside": sc_up,
+                "div_yield": sc_div,
+                "mnav": sc_mnav,
                 "valuation": sc_val,
                 "contrarian": contrarian_total,
                 "total": sc_total
@@ -679,7 +867,8 @@ def run_update():
             "sma200_source": breadth_source,
             "sma50_pct": sma50_pct,
             "sma50_score": mkt_sma50_score,
-            "sma50_source": breadth_source
+            "sma50_source": breadth_source,
+            "btc_price": btc_price
         },
         "contrarian": {
             "bull_bear": {"value": bb_val, "score": s_bb, "source": bb_src},

@@ -70,6 +70,10 @@
     .b-mad  { background: rgba(239,68,68,0.2); color: #f87171; border: 1px solid rgba(239,68,68,0.45); }
     .b-hold { background: rgba(59,130,246,0.2); color: #60a5fa; border: 1px solid rgba(59,130,246,0.45); }
     .b-src  { background: rgba(255,255,255,0.06); color: var(--muted); font-weight: 500; font-size: 10px; }
+    .b-g-growth   { background: rgba(59,130,246,0.16); color: #93c5fd; border: 1px solid rgba(59,130,246,0.35); }
+    .b-g-dividend { background: rgba(16,185,129,0.16); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.35); }
+    .b-g-etf      { background: rgba(168,85,247,0.16); color: #d8b4fe; border: 1px solid rgba(168,85,247,0.35); }
+    .b-g-crypto   { background: rgba(245,158,11,0.16); color: #fcd34d; border: 1px solid rgba(245,158,11,0.35); }
 
     .macro-strip {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
@@ -177,7 +181,10 @@
       <div class="toolbar">
         <div class="filter-group" id="filterBtns">
           <button data-filter="all" class="active">전체</button>
-          <button data-filter="holding">보유 종목만</button>
+          <button data-filter="growth">성장·빅테크</button>
+          <button data-filter="dividend">배당·리츠</button>
+          <button data-filter="etf">지수 ETF</button>
+          <button data-filter="crypto">코인주</button>
           <button data-filter="buy">매수 관심 (≤ 2.8)</button>
           <button data-filter="heat">과열·광기 (≥ 3.8)</button>
         </div>
@@ -230,6 +237,7 @@
         <div class="form-field"><label>FINRA Margin Debt 전년비 (%)</label><input type="number" step="0.1" id="mMargin" /></div>
         <div class="form-field"><label>HY Spread 백업값 (%)</label><input type="number" step="0.01" id="mHy" /></div>
         <div class="form-field"><label>시장 P/E 기준값</label><input type="number" step="0.1" id="mMktPe" /></div>
+        <div class="form-field"><label>MSTR mNAV 수동 기준값</label><input type="number" step="0.05" id="mMstrMnav" /></div>
       </div>
       <div style="margin-top:14px; display:flex; gap:8px; justify-content:flex-end;">
         <button class="primary" id="downloadConfigBtn">💾 config.json 다운로드</button>
@@ -258,6 +266,14 @@
         if (score >= 2.0) return { label: "중립 · 매매 보류", cls: "b-neu", color: "#94a3b8" };
         if (score > 1.0)  return { label: "불안 · 분할 매수", cls: "b-anx", color: "#14b8a6" };
         return { label: "공포 · 역발상 매수", cls: "b-fear", color: "#10b981" };
+      }
+
+      function groupInfo(it) {
+        const g = it.group || (it.is_etf ? "etf" : "growth");
+        if (g === "dividend") return { key: "dividend", label: "배당·리츠", cls: "b-g-dividend" };
+        if (g === "etf")      return { key: "etf",      label: "지수 ETF", cls: "b-g-etf" };
+        if (g === "crypto")   return { key: "crypto",   label: "코인주",   cls: "b-g-crypto" };
+        return { key: "growth", label: "성장·빅테크", cls: "b-g-growth" };
       }
 
       function initSelectors() {
@@ -602,6 +618,9 @@
       function renderTable(snap) {
         let rows = snap.items.slice();
         if (activeFilter === "holding") rows = rows.filter(x => x.holding);
+        if (["growth", "dividend", "etf", "crypto"].includes(activeFilter)) {
+          rows = rows.filter(x => groupInfo(x).key === activeFilter);
+        }
         if (activeFilter === "buy") rows = rows.filter(x => x.scores.total <= 2.8);
         if (activeFilter === "heat") rows = rows.filter(x => x.scores.total >= 3.8);
         if (searchQuery) {
@@ -631,6 +650,7 @@
         }
         tbody.innerHTML = rows.map(it => {
           const j = judgeInfo(it.scores.total);
+          const g = groupInfo(it);
           return `
             <tr data-ticker="${it.ticker}">
               <td class="left">
@@ -638,7 +658,7 @@
                 <span class="sub-name">${it.name}</span>
                 ${it.holding ? '<span class="badge b-hold" style="margin-left:4px">보유</span>' : ""}
               </td>
-              <td class="left" style="color:var(--muted)">${it.sector}</td>
+              <td class="left"><span class="badge ${g.cls}">${g.label}</span> <span style="color:var(--muted);font-size:11px;margin-left:3px">${it.sector}</span></td>
               <td>$${it.price.toLocaleString()}</td>
               <td>${it.scores.chart.toFixed(2)}</td>
               <td>${it.scores.valuation.toFixed(2)}</td>
@@ -664,8 +684,82 @@
         if (!it) { panel.style.display = "none"; return; }
 
         const j = judgeInfo(it.scores.total);
-        const pePos = it.pe_avg !== it.pe_low ? Math.max(0, Math.min(120, ((it.cur_pe - it.pe_low) / (it.pe_avg - it.pe_low)) * 100)) : 50;
-        const upsideTxt = it.upside_pct === null ? "ETF (목표가 없음)" : `${it.upside_pct >= 0 ? "+" : ""}${it.upside_pct}% (목표 $${it.target_price})`;
+        const g = groupInfo(it);
+        const peUpper = it.pe_upper != null ? it.pe_upper : +(it.pe_avg * 1.2).toFixed(2);
+        const pePos = peUpper > it.pe_low ? Math.max(0, Math.min(120, ((it.cur_pe - it.pe_low) / (peUpper - it.pe_low)) * 100)) : 50;
+
+        let rsiLabel = "RSI (14일)";
+        let rsiSub = "기준: ≤21 공포 · 21~30 불안 · 30~60 중립 · 60~70 과열 · ≥70 광기";
+        if (g.key === "etf") {
+          rsiLabel = "ETF 전용 RSI (14일)";
+          rsiSub = "완화 기준: ≤30 공포 · 30~40 불안 · 40~60 중립 · 60~70 과열 · ≥70 광기";
+        }
+
+        let valCards = "";
+        if (g.key === "growth") {
+          const capTag = it.target_capped ? ` · ${it.target_applied_mult}x 캡` : "";
+          const upsideTxt = it.upside_pct == null ? "-" : `${it.upside_pct >= 0 ? "+" : ""}${it.upside_pct}% (목표 $${it.target_price}${capTag})`;
+          valCards = `
+            <div class="detail-item">
+              <div class="kpi-label">Koyfin 5년 P/E 밴드 (상한 평균×1.2)</div>
+              <div style="font-size:18px;font-weight:800">현재 ${it.cur_pe}배 (${it.scores.pe_band}점)</div>
+              <div class="kpi-sub">저점 ${it.pe_low} ~ 평균 ${it.pe_avg} ~ 상한 ${peUpper}</div>
+              <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, pePos)}%;background:${pePos >= 80 ? '#f97316' : '#14b8a6'}"></div></div>
+            </div>
+            <div class="detail-item">
+              <div class="kpi-label">Yahoo PEG & 목표주가 (PER 60x 캡)</div>
+              <div style="font-size:18px;font-weight:800">PEG ${it.peg ?? '-'} (${it.scores.peg ?? '-'}점)</div>
+              <div class="kpi-sub">상승여력: ${upsideTxt} (${it.scores.upside ?? '-'}점)</div>
+            </div>
+          `;
+        } else if (g.key === "dividend") {
+          const divRatio = (it.div_yield && it.div_5y_avg) ? ((it.div_yield / it.div_5y_avg - 1) * 100).toFixed(1) : "0.0";
+          const divSign = parseFloat(divRatio) >= 0 ? "+" : "";
+          valCards = `
+            <div class="detail-item">
+              <div class="kpi-label">Koyfin 5년 P/E 밴드 (상한 평균×1.2)</div>
+              <div style="font-size:18px;font-weight:800">현재 ${it.cur_pe}배 (${it.scores.pe_band}점)</div>
+              <div class="kpi-sub">저점 ${it.pe_low} ~ 평균 ${it.pe_avg} ~ 상한 ${peUpper}</div>
+              <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, pePos)}%;background:${pePos >= 80 ? '#f97316' : '#14b8a6'}"></div></div>
+            </div>
+            <div class="detail-item">
+              <div class="kpi-label">배당수익률 밴드 (${it.div_source || '기준'})</div>
+              <div style="font-size:18px;font-weight:800">현재 ${it.div_yield ?? '-'}% (${it.scores.div_yield ?? '-'}점)</div>
+              <div class="kpi-sub">5년 평균 ${it.div_5y_avg ?? '-'}% 대비 ${divSign}${divRatio}% (높을수록 저평가)</div>
+            </div>
+          `;
+        } else if (g.key === "etf") {
+          valCards = `
+            <div class="detail-item">
+              <div class="kpi-label">ETF 5년 P/E 밴드 (상한 평균×1.2)</div>
+              <div style="font-size:18px;font-weight:800">현재 ${it.cur_pe}배 (${it.scores.pe_band}점)</div>
+              <div class="kpi-sub">저점 ${it.pe_low} ~ 평균 ${it.pe_avg} ~ 상한 ${peUpper}</div>
+              <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, pePos)}%;background:${pePos >= 80 ? '#f97316' : '#14b8a6'}"></div></div>
+            </div>
+            <div class="detail-item">
+              <div class="kpi-label">지수 ETF 전용 밸류 기준</div>
+              <div style="font-size:16px;font-weight:800">적정주가 ${it.scores.valuation.toFixed(2)}점</div>
+              <div class="kpi-sub">임의 PEG·목표가 제외 → 시장 P/E + ETF P/E 밴드 2항목 평균</div>
+            </div>
+          `;
+        } else {
+          const mnavVal = it.mnav ?? 1.8;
+          const mnavPct = Math.max(0, Math.min(100, ((mnavVal - 0.8) / (3.2 - 0.8)) * 100));
+          const btcTxt = it.btc_price ? `BTC $${Number(it.btc_price).toLocaleString()}` : "BTC 시세 연동 대기";
+          valCards = `
+            <div class="detail-item">
+              <div class="kpi-label">MSTR mNAV (${it.mnav_source || '수동/기준'})</div>
+              <div style="font-size:18px;font-weight:800">${mnavVal}x (${it.scores.mnav ?? '-'}점)</div>
+              <div class="kpi-sub">≤1.1 공포 · 1.5~2.2 중립 · ≥3.0 광기 (${btcTxt})</div>
+              <div class="bar-track"><div class="bar-fill" style="width:${mnavPct}%;background:${mnavVal >= 2.2 ? '#f97316' : mnavVal <= 1.5 ? '#10b981' : '#3b82f6'}"></div></div>
+            </div>
+            <div class="detail-item">
+              <div class="kpi-label">코인주 전용 밸류 기준</div>
+              <div style="font-size:16px;font-weight:800">적정주가 ${it.scores.valuation.toFixed(2)}점</div>
+              <div class="kpi-sub">적자 목표가·P/E·PEG 제외 → 시장 P/E + mNAV 2항목 평균</div>
+            </div>
+          `;
+        }
 
         panel.style.display = "block";
         panel.innerHTML = `
@@ -673,7 +767,8 @@
             <div>
               <span style="font-size:18px;font-weight:800">${it.ticker}</span>
               <span style="color:var(--muted);margin-left:6px">${it.name} · ${it.sector}</span>
-              <span class="badge ${j.cls}" style="margin-left:8px">${it.scores.total.toFixed(2)} · ${j.label}</span>
+              <span class="badge ${g.cls}" style="margin-left:6px">${g.label}</span>
+              <span class="badge ${j.cls}" style="margin-left:6px">${it.scores.total.toFixed(2)} · ${j.label}</span>
             </div>
             <button id="closeDetailBtn">닫기</button>
           </div>
@@ -684,21 +779,12 @@
               <div class="kpi-sub">50일 이격도: ${it.sma50_disp >= 0 ? '+' : ''}${it.sma50_disp}% (${it.scores.sma50}점)</div>
             </div>
             <div class="detail-item">
-              <div class="kpi-label">RSI (14일)</div>
+              <div class="kpi-label">${rsiLabel}</div>
               <div style="font-size:18px;font-weight:800">${it.rsi} (${it.scores.rsi}점)</div>
-              <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, it.rsi)}%;background:${it.rsi >= 70 ? '#ef4444' : it.rsi <= 30 ? '#10b981' : '#3b82f6'}"></div></div>
+              <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, it.rsi)}%;background:${it.rsi >= 70 ? '#ef4444' : it.rsi <= (g.key === 'etf' ? 30 : 21) ? '#10b981' : '#3b82f6'}"></div></div>
+              <div class="kpi-sub" style="font-size:10px;margin-top:4px">${rsiSub}</div>
             </div>
-            <div class="detail-item">
-              <div class="kpi-label">Koyfin 5년 P/E 밴드 위치</div>
-              <div style="font-size:18px;font-weight:800">현재 ${it.cur_pe}배 (${it.scores.pe_band}점)</div>
-              <div class="kpi-sub">저점 ${it.pe_low} ~ 평균 ${it.pe_avg}</div>
-              <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, pePos)}%;background:${pePos >= 80 ? '#f97316' : '#14b8a6'}"></div></div>
-            </div>
-            <div class="detail-item">
-              <div class="kpi-label">Yahoo PEG & 목표주가</div>
-              <div style="font-size:18px;font-weight:800">PEG ${it.peg} (${it.scores.peg}점)</div>
-              <div class="kpi-sub">상승여력: ${upsideTxt} (${it.scores.upside}점)</div>
-            </div>
+            ${valCards}
           </div>
           ${it.note ? `<div class="kpi-sub" style="margin-top:8px">메모: ${it.note}</div>` : ""}
         `;
@@ -767,6 +853,8 @@
           document.getElementById("mVix").value = configData.contrarian_manual_fallback.vix;
           document.getElementById("mMargin").value = configData.contrarian_manual_fallback.margin_debt_yoy;
           document.getElementById("mHy").value = configData.contrarian_manual_fallback.hy_spread;
+          const mstrCfg = (configData.stocks || []).find(s => s.ticker === "MSTR");
+          document.getElementById("mMstrMnav").value = (mstrCfg && mstrCfg.mnav_config) ? mstrCfg.mnav_config.manual_mnav : 1.8;
         }
         modal.style.display = "flex";
       });
@@ -782,6 +870,10 @@
         nextCfg.contrarian_manual_fallback.vix = parseFloat(document.getElementById("mVix").value) || 18;
         nextCfg.contrarian_manual_fallback.margin_debt_yoy = parseFloat(document.getElementById("mMargin").value) || 0;
         nextCfg.contrarian_manual_fallback.hy_spread = parseFloat(document.getElementById("mHy").value) || 3.5;
+        const nextMstr = (nextCfg.stocks || []).find(s => s.ticker === "MSTR");
+        if (nextMstr && nextMstr.mnav_config) {
+          nextMstr.mnav_config.manual_mnav = parseFloat(document.getElementById("mMstrMnav").value) || 1.8;
+        }
 
         const blob = new Blob([JSON.stringify(nextCfg, null, 2)], { type: "application/json;charset=utf-8" });
         const a = document.createElement("a");
