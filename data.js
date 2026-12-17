@@ -8,7 +8,7 @@ window.SCANNER_HISTORY = {
   "snapshots": [
     {
       "date": "2026-12-17",
-      "updated_at": "2026-12-17 22:28 KST",
+      "updated_at": "2026-12-17 22:35 KST",
       "market": {
         "market_pe": 20.48,
         "market_pe_score": 3,
@@ -32,7 +32,7 @@ window.SCANNER_HISTORY = {
           "source": "자동(CBOE)"
         },
         "vix": {
-          "value": 21.92,
+          "value": 21.98,
           "score": 3,
           "source": "자동(Yahoo)"
         },
