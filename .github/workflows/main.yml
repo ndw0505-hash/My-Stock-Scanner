@@ -5,12 +5,26 @@ on:
     # 화-토 오전 07:30 KST (UTC 22:30, 월-금 미국 정규장 마감 직후)
     - cron: '30 22 * * 1-5'
   workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'index.html'
+      - 'config.json'
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
 
 jobs:
-  update-dashboard:
+  update-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -34,3 +48,15 @@ jobs:
           git add history.json data.js
           git diff --staged --quiet || git commit -m "chore: daily scanner update $(date +'%Y-%m-%d')"
           git push
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
