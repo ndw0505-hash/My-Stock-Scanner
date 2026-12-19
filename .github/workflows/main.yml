@@ -2,8 +2,10 @@ name: Daily Stock Scanner Update
 
 on:
   schedule:
-    # 화-토 오전 07:30 KST (UTC 22:30, 월-금 미국 정규장 마감 직후)
-    - cron: '30 22 * * 1-5'
+    # 1차: 화-토 오전 07:13 KST (UTC 22:13, 비혼잡 시간대)
+    - cron: '13 22 * * 1-5'
+    # 2차 백업: 화-토 오전 07:52 KST (UTC 22:52, 1차 스킵/장애 대비)
+    - cron: '52 22 * * 1-5'
   workflow_dispatch:
   push:
     branches: [ main ]
@@ -24,8 +26,9 @@ jobs:
   update-and-deploy:
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -38,20 +41,41 @@ jobs:
           python-version: '3.11'
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: pip install --retries 5 -r requirements.txt
 
-      - name: Run scanner update
-        run: python update.py
+      - name: Run scanner update (with retry)
+        run: |
+          for i in 1 2; do
+            echo "=== Scanner update attempt $i/2 ==="
+            if python update.py; then
+              exit 0
+            fi
+            echo "update.py failed. Retrying in 15s..."
+            sleep 15
+          done
+          echo "Scanner update failed after 2 attempts."
+          exit 1
 
-      - name: Commit updated history and dashboard data
+      - name: Commit and push updated data (with timeout & 3x retry)
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add history.json data.js
           if ! git diff --staged --quiet; then
-            git commit -m "chore: daily scanner update $(date +'%Y-%m-%d')"
-            git pull --rebase -X theirs origin main
-            git push
+            TODAY_KST=$(TZ=Asia/Seoul date +'%Y-%m-%d')
+            git commit -m "chore: daily scanner update ${TODAY_KST}"
+            for i in 1 2 3; do
+              echo "=== Git push attempt $i/3 ==="
+              if timeout 90 env GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=60 bash -c 'git pull --rebase -X theirs origin main && git push'; then
+                echo "Push succeeded!"
+                exit 0
+              fi
+              echo "Push attempt $i failed or timed out. Retrying in 15s..."
+              git rebase --abort 2>/dev/null || true
+              sleep 15
+            done
+            echo "All 3 push attempts failed."
+            exit 1
           fi
 
       - name: Setup Pages
@@ -63,8 +87,18 @@ jobs:
           path: '.'
 
       - name: Wait for artifact propagation
-        run: sleep 5
+        run: sleep 10
 
       - name: Deploy to GitHub Pages
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Wait before retry deploy
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 15
+
+      - name: Retry Deploy to GitHub Pages
+        if: steps.deployment.outcome == 'failure'
+        id: deployment_retry
         uses: actions/deploy-pages@v4
