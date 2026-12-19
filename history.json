@@ -1423,7 +1423,7 @@
     },
     {
       "date": "2026-12-19",
-      "updated_at": "2026-12-19 12:37 KST",
+      "updated_at": "2026-12-19 12:44 KST",
       "market": {
         "market_pe": 21.39,
         "market_pe_score": 4,
@@ -1434,7 +1434,7 @@
         "sma50_pct": 52.0,
         "sma50_score": 3,
         "sma50_source": "수동/유지",
-        "btc_price": 46900.01
+        "btc_price": 46851.95
       },
       "contrarian": {
         "bull_bear": {
@@ -1517,20 +1517,20 @@
           "group": "growth",
           "holding": false,
           "is_etf": false,
-          "price": 393.33,
-          "sma50_disp": 3.07,
-          "sma200_disp": 3.76,
-          "rsi": 55.33,
+          "price": 382.7,
+          "sma50_disp": 0.0,
+          "sma200_disp": 0.0,
+          "rsi": 50.0,
           "pe_low": 20.3,
           "pe_avg": 83.1,
           "pe_upper": 99.72,
-          "cur_pe": 201.55,
+          "cur_pe": 196.1,
           "peg": 37.07,
           "peg_source": "자동(Yahoo)",
           "target_price": 107.4,
           "target_applied_mult": 60.0,
           "target_capped": true,
-          "upside_pct": -72.7,
+          "upside_pct": -71.9,
           "div_yield": null,
           "div_5y_avg": null,
           "div_source": null,
@@ -1976,7 +1976,7 @@
           "div_source": null,
           "mnav": 1.8,
           "mnav_source": "수동/기준",
-          "btc_price": 46900.01,
+          "btc_price": 46851.95,
           "scores": {
             "sma50": 1,
             "sma200": 1,
