@@ -2835,7 +2835,7 @@
     },
     {
       "date": "2026-12-23",
-      "updated_at": "2026-12-23 07:47 KST",
+      "updated_at": "2026-12-23 08:22 KST",
       "market": {
         "market_pe": 21.43,
         "market_pe_score": 4,
@@ -2846,7 +2846,7 @@
         "sma50_pct": 52.0,
         "sma50_score": 3,
         "sma50_source": "수동/유지",
-        "btc_price": 48446.79
+        "btc_price": 48481.19
       },
       "contrarian": {
         "bull_bear": {
@@ -3149,20 +3149,20 @@
           "group": "growth",
           "holding": false,
           "is_etf": false,
-          "price": 1350.0,
-          "sma50_disp": -6.99,
-          "sma200_disp": -15.02,
-          "rsi": 47.63,
+          "price": 1780.34,
+          "sma50_disp": 0.0,
+          "sma200_disp": 0.0,
+          "rsi": 50.0,
           "pe_low": 21.0,
           "pe_avg": 32.4,
           "pe_upper": 38.88,
-          "cur_pe": 24.8,
+          "cur_pe": 32.7,
           "peg": 1.61,
           "peg_source": "자동(Yahoo)",
           "target_price": 2632.2,
           "target_applied_mult": 60.0,
           "target_capped": true,
-          "upside_pct": 95.0,
+          "upside_pct": 47.8,
           "div_yield": null,
           "div_5y_avg": null,
           "div_source": null,
@@ -3170,18 +3170,18 @@
           "mnav_source": null,
           "btc_price": null,
           "scores": {
-            "sma50": 2,
-            "sma200": 1,
+            "sma50": 3,
+            "sma200": 3,
             "rsi": 3,
-            "chart": 2.5,
-            "pe_band": 1,
+            "chart": 3.0,
+            "pe_band": 3,
             "peg": 3,
             "upside": 1,
             "div_yield": null,
             "mnav": null,
-            "valuation": 2.25,
+            "valuation": 2.75,
             "contrarian": 3.4,
-            "total": 2.72
+            "total": 3.05
           },
           "note": "26/3분기 실적 기준 (목표배수 113x → 60x 캡 적용)"
         },
@@ -3388,7 +3388,7 @@
           "div_source": null,
           "mnav": 1.8,
           "mnav_source": "수동/기준",
-          "btc_price": 48446.79,
+          "btc_price": 48481.19,
           "scores": {
             "sma50": 1,
             "sma200": 1,
