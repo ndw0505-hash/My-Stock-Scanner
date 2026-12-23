@@ -3541,7 +3541,7 @@
     },
     {
       "date": "2026-12-24",
-      "updated_at": "2026-12-24 07:48 KST",
+      "updated_at": "2026-12-24 08:25 KST",
       "market": {
         "market_pe": 21.6,
         "market_pe_score": 4,
@@ -3552,7 +3552,7 @@
         "sma50_pct": 52.0,
         "sma50_score": 3,
         "sma50_source": "수동/유지",
-        "btc_price": 47028.36
+        "btc_price": 47022.89
       },
       "contrarian": {
         "bull_bear": {
@@ -3679,20 +3679,20 @@
           "group": "growth",
           "holding": false,
           "is_etf": false,
-          "price": 342.43,
-          "sma50_disp": -0.89,
-          "sma200_disp": 10.07,
-          "rsi": 49.81,
+          "price": 336.64,
+          "sma50_disp": 0.0,
+          "sma200_disp": 0.0,
+          "rsi": 50.0,
           "pe_low": 20.2,
           "pe_avg": 28.8,
           "pe_upper": 34.56,
-          "cur_pe": 37.13,
+          "cur_pe": 36.5,
           "peg": 3.86,
           "peg_source": "자동(Yahoo)",
           "target_price": 239.09,
           "target_applied_mult": 27.2,
           "target_capped": false,
-          "upside_pct": -30.2,
+          "upside_pct": -29.0,
           "div_yield": null,
           "div_5y_avg": null,
           "div_source": null,
@@ -3700,10 +3700,10 @@
           "mnav_source": null,
           "btc_price": null,
           "scores": {
-            "sma50": 2,
-            "sma200": 4,
+            "sma50": 3,
+            "sma200": 3,
             "rsi": 3,
-            "chart": 3.25,
+            "chart": 3.0,
             "pe_band": 5,
             "peg": 5,
             "upside": 5,
@@ -3711,7 +3711,7 @@
             "mnav": null,
             "valuation": 4.75,
             "contrarian": 3.4,
-            "total": 3.8
+            "total": 3.72
           },
           "note": "26/3분기 실적 기준"
         },
@@ -4094,7 +4094,7 @@
           "div_source": null,
           "mnav": 1.8,
           "mnav_source": "수동/기준",
-          "btc_price": 47028.36,
+          "btc_price": 47022.89,
           "scores": {
             "sma50": 1,
             "sma200": 1,
