@@ -4247,7 +4247,7 @@
     },
     {
       "date": "2026-12-25",
-      "updated_at": "2026-12-25 07:52 KST",
+      "updated_at": "2026-12-25 08:27 KST",
       "market": {
         "market_pe": 21.77,
         "market_pe_score": 4,
@@ -4258,7 +4258,7 @@
         "sma50_pct": 52.0,
         "sma50_score": 3,
         "sma50_source": "수동/유지",
-        "btc_price": 49120.1
+        "btc_price": 49114.28
       },
       "contrarian": {
         "bull_bear": {
@@ -4800,7 +4800,7 @@
           "div_source": null,
           "mnav": 1.8,
           "mnav_source": "수동/기준",
-          "btc_price": 49120.1,
+          "btc_price": 49114.28,
           "scores": {
             "sma50": 1,
             "sma200": 1,
@@ -4825,20 +4825,20 @@
           "group": "growth",
           "holding": false,
           "is_etf": false,
-          "price": 209.05,
-          "sma50_disp": 0.0,
-          "sma200_disp": 0.0,
-          "rsi": 50.0,
+          "price": 208.16,
+          "sma50_disp": 15.27,
+          "sma200_disp": 30.99,
+          "rsi": 68.74,
           "pe_low": 33.6,
           "pe_avg": 77.6,
           "pe_upper": 93.12,
-          "cur_pe": 110.0,
+          "cur_pe": 109.53,
           "peg": 1.4,
           "peg_source": "자동(Yahoo)",
           "target_price": 94.8,
           "target_applied_mult": 60.0,
           "target_capped": true,
-          "upside_pct": -54.7,
+          "upside_pct": -54.5,
           "div_yield": null,
           "div_5y_avg": null,
           "div_source": null,
@@ -4846,10 +4846,10 @@
           "mnav_source": null,
           "btc_price": null,
           "scores": {
-            "sma50": 3,
-            "sma200": 3,
-            "rsi": 3,
-            "chart": 3.0,
+            "sma50": 5,
+            "sma200": 5,
+            "rsi": 4,
+            "chart": 3.75,
             "pe_band": 5,
             "peg": 2,
             "upside": 5,
@@ -4857,7 +4857,7 @@
             "mnav": null,
             "valuation": 4.0,
             "contrarian": 3.6,
-            "total": 3.53
+            "total": 3.78
           },
           "note": "26/3분기 실적 기준 (목표배수 278x → 60x 캡 적용)"
         },
