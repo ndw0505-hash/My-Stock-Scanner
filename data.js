@@ -4953,7 +4953,7 @@ window.SCANNER_HISTORY = {
     },
     {
       "date": "2026-12-26",
-      "updated_at": "2026-12-26 07:47 KST",
+      "updated_at": "2026-12-26 08:22 KST",
       "market": {
         "market_pe": 21.77,
         "market_pe_score": 4,
@@ -4964,7 +4964,7 @@ window.SCANNER_HISTORY = {
         "sma50_pct": 52.0,
         "sma50_score": 3,
         "sma50_source": "수동/유지",
-        "btc_price": 49841.31
+        "btc_price": 49896.51
       },
       "contrarian": {
         "bull_bear": {
@@ -5506,7 +5506,7 @@ window.SCANNER_HISTORY = {
           "div_source": null,
           "mnav": 1.8,
           "mnav_source": "수동/기준",
-          "btc_price": 49841.31,
+          "btc_price": 49896.51,
           "scores": {
             "sma50": 1,
             "sma200": 1,
