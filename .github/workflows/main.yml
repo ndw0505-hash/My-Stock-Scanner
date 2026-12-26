@@ -2,38 +2,35 @@ name: Daily Stock Scanner Update
 
 on:
   schedule:
-    # 1차: 화-토 오전 07:13 KST (UTC 22:13, 비혼잡 시간대)
-    - cron: '13 22 * * 1-5'
-    # 2차 백업: 화-토 오전 07:52 KST (UTC 22:52, 1차 스킵/장애 대비)
-    - cron: '52 22 * * 1-5'
-  workflow_dispatch:
+    # 화~토 오전 07:30 KST (미국 장 마감 후 · UTC 22:30 월~금)
+    - cron: '30 22 * * 1-5'
   push:
-    branches: [ main ]
+    branches:
+      - main
     paths:
-      - 'index.html'
       - 'config.json'
+      - 'update.py'
+      - 'index.html'
+      - '.github/workflows/main.yml'
+  workflow_dispatch:
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 concurrency:
-  group: "pages"
+  group: stock-scanner-update
   cancel-in-progress: false
 
 jobs:
   update-and-deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: main
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -41,9 +38,13 @@ jobs:
           python-version: '3.11'
 
       - name: Install dependencies
-        run: pip install --retries 5 -r requirements.txt
+        run: |
+          python -m pip install --upgrade pip
+          pip install --upgrade yfinance pandas requests
 
       - name: Run scanner update (with retry)
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: |
           for i in 1 2; do
             echo "=== Scanner update attempt $i/2 ==="
@@ -56,49 +57,15 @@ jobs:
           echo "Scanner update failed after 2 attempts."
           exit 1
 
-      - name: Commit and push updated data (with timeout & 3x retry)
+      - name: Commit and push updated data
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
           git add history.json data.js
-          if ! git diff --staged --quiet; then
-            TODAY_KST=$(TZ=Asia/Seoul date +'%Y-%m-%d')
-            git commit -m "chore: daily scanner update ${TODAY_KST}"
-            for i in 1 2 3; do
-              echo "=== Git push attempt $i/3 ==="
-              if timeout 90 env GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=60 bash -c 'git pull --rebase -X theirs origin main && git push'; then
-                echo "Push succeeded!"
-                exit 0
-              fi
-              echo "Push attempt $i failed or timed out. Retrying in 15s..."
-              git rebase --abort 2>/dev/null || true
-              sleep 15
-            done
-            echo "All 3 push attempts failed."
-            exit 1
+          if git diff --staged --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "chore: auto update stock scanner data"
+            git pull --rebase origin main || true
+            git push
           fi
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: '.'
-
-      - name: Wait for artifact propagation
-        run: sleep 10
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        continue-on-error: true
-        uses: actions/deploy-pages@v4
-
-      - name: Wait before retry deploy
-        if: steps.deployment.outcome == 'failure'
-        run: sleep 15
-
-      - name: Retry Deploy to GitHub Pages
-        if: steps.deployment.outcome == 'failure'
-        id: deployment_retry
-        uses: actions/deploy-pages@v4
