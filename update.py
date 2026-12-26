@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-동원님 매매 판독기 자동 수집 & 채점 엔진 v5.1 (로컬 PC / GitHub Actions 공용)
+동원님 매매 판독기 자동 수집 & 채점 엔진 v5.2 (로컬 PC / GitHub Actions 공용)
 - 시장 비중 구조: 기존 유지 (차트·적정주가·역발상 1/3씩, 차트 내 시장이평 2개, 적정주가 내 시장 P/E 1개)
 - P/E 밴드 상한 완화: 5년 저점 ~ (5년 평균 × 1.2)
 - 종목 성격별 4그룹 맞춤 판독:
@@ -11,8 +11,8 @@
     * crypto (코인주 MSTR): 적자 목표가·P/E·PEG 제외 -> 시장 P/E + mNAV 기준 (2항목)
 - 8개 매크로 완전 자동화 강화:
     * 시장 200일·50일 상회: Finviz -> S&P 500 전 종목 yfinance 직접 계산(자동(S&P500계산))
-    * HY Spread: DBnomics -> FRED TXT -> FRED CSV -> FRED HTML -> YCharts (5중 + 재시도)
-    * Margin Debt: FINRA HTML -> FINRA XLSX -> YCharts (3중 + 재시도)
+    * HY Spread: FRED 공식 API(FRED_API_KEY) 1순위 -> DBnomics -> FRED TXT -> FRED CSV -> FRED HTML -> YCharts (6중)
+    * Margin Debt: YCharts 월간 수동 확인 모드 (30일 주기 상단 배너 알림 + 대시보드 원클릭 저장)
     * AAII · CBOE Put/Call · VIX · SPY연동 시장P/E 자동 재시도
 - 수집 상태 추적(health) & 상단 자동 경고 배너(alerts) 생성:
     * 자동 수집 성공 시 경고 없음
@@ -70,7 +70,7 @@ METRIC_REFS = {
     "bull_bear": ("AAII 설문 확인", "https://www.aaii.com/sentimentsurvey", "mBullBear"),
     "put_call": ("CBOE 일간 통계", "https://www.cboe.com/us/options/market_statistics/daily/", "mPutCall"),
     "vix": ("Yahoo ^VIX", "https://finance.yahoo.com/quote/%5EVIX/", "mVix"),
-    "margin_debt": ("FINRA 마진 통계", "https://www.finra.org/rules-guidance/key-topics/margin-accounts/margin-statistics", "mMargin"),
+    "margin_debt": ("YCharts 빚투 전년비 확인", "https://ycharts.com/indicators/finra_margin_debt", "mMargin"),
     "hy_spread": ("FRED HY Spread", "https://fred.stlouisfed.org/series/BAMLH0A0HYM2", "mHy"),
 }
 
@@ -400,6 +400,38 @@ def parse_finra_html_table(raw_html):
 # 외부 시장/역발상/종목 데이터 수집기 (전 항목 다중 자동화)
 # ==========================================================
 def fetch_fred_hy_spread(fallback_val, fallback_low):
+    # 0순위 (최우선·차단 0%): FRED 공식 API (GitHub Secrets: FRED_API_KEY)
+    fred_api_key = os.environ.get("FRED_API_KEY", "").strip()
+    if fred_api_key:
+        try:
+            api_url = (
+                "https://api.stlouisfed.org/fred/series/observations"
+                f"?series_id=BAMLH0A0HYM2&api_key={fred_api_key}"
+                "&file_type=json&sort_order=desc&limit=320"
+            )
+            res = http_get(api_url, timeout=20, retries=2)
+            obs = res.json().get("observations", [])
+            vals = []
+            for row in obs:
+                raw_v = str(row.get("value", "")).strip()
+                if raw_v and raw_v != ".":
+                    try:
+                        vals.append(float(raw_v))
+                    except ValueError:
+                        pass
+            if vals:
+                # desc로 받았으므로 오래된 순 -> 최신 순으로 뒤집기
+                vals.reverse()
+                recent = vals[-252:]
+                latest = round(recent[-1], 2)
+                low_1y = round(min(recent), 2)
+                high_3m = round(max(vals[-63:]), 2)
+                return latest, low_1y, high_3m, "자동(FRED API)", True
+        except Exception as e:
+            print(f"  [HY 0순위 FRED 공식 API 실패] {e}")
+    else:
+        print("  [참고] FRED_API_KEY 미설정 -> 키리스 백업 경로로 HY Spread 수집 시도")
+
     # 1순위: DBnomics API (FRED 공식 미러)
     try:
         db_url = "https://api.dbnomics.world/v22/series/FRED/BAMLH0A0HYM2?observations=1"
@@ -882,7 +914,7 @@ def resolve_metric(
 # ==========================================================
 def run_update():
     print("==============================================")
-    print("  동원님 매매 판독기 자동 수집 시작 (v5.1)")
+    print("  동원님 매매 판독기 자동 수집 시작 (v5.2)")
     print("==============================================")
 
     with open(CONFIG_PATH, "r", encoding="utf-8") as f:
@@ -983,7 +1015,10 @@ def run_update():
         "hy_spread", "HY Spread", hy_ok, hy_raw, hy_src_raw,
         con_cfg["hy_spread"], manual_dates.get("hy_spread"), prev_health_map, today_str, stale_days
     )
-    if al: alerts.append(al)
+    if al:
+        if not os.environ.get("FRED_API_KEY", "").strip():
+            al["reason"] = al["reason"] + " (GitHub Secrets에 FRED_API_KEY 등록 시 완전 자동화)"
+        alerts.append(al)
 
     bb_raw, bb_src_raw, bb_ok = fetch_aaii_spread(con_cfg["bull_bear_spread"])
     bb_val, bb_src, health["bull_bear"], al = resolve_metric(
@@ -999,13 +1034,46 @@ def run_update():
     )
     if al: alerts.append(al)
 
-    md_raw, md_src_raw, md_ok = fetch_finra_margin_debt(con_cfg["margin_debt_yoy"])
-    md_val, md_src, health["margin_debt"], al = resolve_metric(
-        "margin_debt", "Margin Debt (월간)", md_ok, md_raw, md_src_raw,
-        con_cfg["margin_debt_yoy"], manual_dates.get("margin_debt"), prev_health_map, today_str, stale_days,
-        is_monthly=True
-    )
-    if al: alerts.append(al)
+    # Margin Debt (빚투): YCharts 링크 기반 월간 수동 관리 모드 (30일 주기 알림)
+    md_val = round(float(con_cfg["margin_debt_yoy"]), 2)
+    md_manual_date = manual_dates.get("margin_debt")
+    md_limit = int(stale_days.get("monthly", 30))
+    md_days = days_between(md_manual_date, today_str)
+    if md_manual_date:
+        md_short = str(md_manual_date)[5:10].replace("-", "/")
+        md_src = f"수동({md_short})"
+    else:
+        md_src = "수동/월간"
+
+    health["margin_debt"] = {
+        "auto_ok": False,
+        "manual_only": True,
+        "fail_streak": 0,
+        "last_auto_date": None,
+        "manual_date": md_manual_date,
+        "days_since_update": md_days if md_manual_date else None,
+        "cycle_days": md_limit,
+        "value": md_val,
+        "source": md_src,
+    }
+    if not md_manual_date or md_days >= md_limit:
+        ref_name, ref_url, input_id = METRIC_REFS["margin_debt"]
+        md_reason = (
+            f"월간 갱신 시점 ({md_days}일 경과) · YCharts 전년비(%) 확인 후 입력"
+            if md_manual_date
+            else "월간 최초 입력 필요 · YCharts 전년비(%) 확인 후 입력"
+        )
+        alerts.append({
+            "key": "margin_debt",
+            "label": "Margin Debt (월간)",
+            "level": "warn",
+            "reason": md_reason,
+            "current_value": md_val,
+            "fail_streak": 0,
+            "ref_name": ref_name,
+            "ref_url": ref_url,
+            "input_id": input_id,
+        })
 
     ovr = con_cfg.get("manual_scores_override", {})
     if ovr.get("enabled"):

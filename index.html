@@ -338,8 +338,8 @@
           <div class="field-meta" id="meta_vix"></div>
         </div>
         <div class="form-field" data-key="margin_debt">
-          <label><span>FINRA Margin Debt (%)</span><a href="https://www.finra.org/rules-guidance/key-topics/margin-accounts/margin-statistics" target="_blank" rel="noopener">확인 ↗</a></label>
-          <input type="number" step="0.1" id="mMargin" />
+          <label><span>Margin Debt 전년비 (%, 월간)</span><a href="https://ycharts.com/indicators/finra_margin_debt" target="_blank" rel="noopener">YCharts ↗</a></label>
+          <input type="number" step="0.01" id="mMargin" />
           <div class="field-meta" id="meta_margin_debt"></div>
         </div>
         <div class="form-field" data-key="hy_spread">
@@ -612,7 +612,8 @@
           `;
         }).join("");
 
-        document.querySelectorAll(".macro-box.macro-alert, .macro-box.macro-alert-err").forEach(el => {
+        document.querySelectorAll(".macro-box").forEach(el => {
+          el.style.cursor = "pointer";
           el.addEventListener("click", () => openManualModal(el.getAttribute("data-input")));
         });
       }
@@ -1167,9 +1168,11 @@
           if (metaEl) {
             const h = health[key];
             const parts = [];
-            if (isAlert) parts.push("🔔 수정 필요");
+            if (isAlert) parts.push("🔔 갱신 필요");
+            else if (h && h.manual_only) parts.push("📅 월간 수동 정상 (" + (h.cycle_days || 30) + "일 주기)");
             else if (h && h.auto_ok) parts.push("✅ 자동 수집 정상 (" + h.source + ")");
-            if (updMap[key]) parts.push("최근 수동보정: " + updMap[key]);
+            if (updMap[key]) parts.push("최근 입력: " + updMap[key]);
+            if (key === "margin_debt") parts.push("YCharts '% from one year ago' 입력");
             metaEl.textContent = parts.join(" · ");
           }
         });
