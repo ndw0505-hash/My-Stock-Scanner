@@ -1,12 +1,32 @@
 {
   "meta": {
     "title": "동원님 매매 판독기",
-    "version": "v5",
+    "version": "v5.1",
     "baseline_date": "2026-10-11",
     "tracking_start_date": "2026-12-17",
     "pe_band_upper_multiplier": 1.2,
     "growth_target_pe_cap": 60.0,
-    "description": "P/E 밴드 상한(평균×1.2) 완화 + 종목 성격별 4그룹(성장·배당·ETF·코인) 맞춤 채점 적용"
+    "description": "P/E 밴드 상한(평균×1.2) + 4그룹 맞춤 채점 + 8개 매크로 완전 자동화 + 실패 경고 배너 & GitHub 원클릭 저장"
+  },
+  "manual_meta": {
+    "github_owner": "ndw0505-hash",
+    "github_repo": "My-Stock-Scanner",
+    "github_branch": "main",
+    "stale_days": {
+      "daily": 7,
+      "monthly": 35
+    },
+    "updated_at": {
+      "market_pe": null,
+      "sma200": null,
+      "sma50": null,
+      "bull_bear": null,
+      "put_call": null,
+      "vix": null,
+      "margin_debt": null,
+      "hy_spread": null,
+      "mstr_mnav": null
+    }
   },
   "market_baseline": {
     "market_pe_base": 22.9,

@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <title>매매 판독기 대시보드</title>
   <style>
     :root {
@@ -30,22 +31,58 @@
     .wrap { max-width: 1280px; margin: 0 auto; padding: 20px 16px 48px; }
     header {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-      gap: 12px; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
+      gap: 12px; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
     }
     .title-group h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.3px; }
     .subtitle { font-size: 13px; color: var(--muted); margin-top: 4px; }
     .header-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    select, input[type="text"], input[type="number"] {
+    select, input[type="text"], input[type="number"], input[type="password"] {
       background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
       border-radius: 8px; padding: 7px 10px; font-size: 13px; outline: none;
     }
+    input:focus { border-color: var(--accent); }
     button {
       background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
       border-radius: 8px; padding: 7px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
     }
     button:hover { border-color: var(--accent); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.warn-btn { background: rgba(245,158,11,0.2); border-color: rgba(245,158,11,0.6); color: #fcd34d; }
+    button.danger-btn { background: rgba(239,68,68,0.16); border-color: rgba(239,68,68,0.45); color: #fca5a5; }
     button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    /* 상단 자동 경고 배너 */
+    .alert-banner {
+      display: none;
+      margin-bottom: 16px;
+      background: linear-gradient(135deg, rgba(245,158,11,0.14), rgba(239,68,68,0.10));
+      border: 1px solid rgba(245,158,11,0.55);
+      border-radius: 12px;
+      padding: 13px 16px;
+    }
+    .alert-banner.is-error {
+      background: linear-gradient(135deg, rgba(239,68,68,0.16), rgba(245,158,11,0.10));
+      border-color: rgba(239,68,68,0.6);
+    }
+    .alert-top {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .alert-title { font-size: 14px; font-weight: 800; color: #fde68a; }
+    .alert-banner.is-error .alert-title { color: #fecaca; }
+    .alert-list {
+      margin: 10px 0 0; padding: 0; list-style: none;
+      display: grid; gap: 6px;
+    }
+    .alert-item {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(11,16,27,0.55); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 8px; padding: 8px 10px; font-size: 12px;
+    }
+    .alert-item a {
+      color: #93c5fd; text-decoration: none; font-weight: 600;
+    }
+    .alert-item a:hover { text-decoration: underline; }
 
     .kpi-grid {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
@@ -70,6 +107,7 @@
     .b-mad  { background: rgba(239,68,68,0.2); color: #f87171; border: 1px solid rgba(239,68,68,0.45); }
     .b-hold { background: rgba(59,130,246,0.2); color: #60a5fa; border: 1px solid rgba(59,130,246,0.45); }
     .b-src  { background: rgba(255,255,255,0.06); color: var(--muted); font-weight: 500; font-size: 10px; }
+    .b-src-warn { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.45); font-size: 10px; }
     .b-g-growth   { background: rgba(59,130,246,0.16); color: #93c5fd; border: 1px solid rgba(59,130,246,0.35); }
     .b-g-dividend { background: rgba(16,185,129,0.16); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.35); }
     .b-g-etf      { background: rgba(168,85,247,0.16); color: #d8b4fe; border: 1px solid rgba(168,85,247,0.35); }
@@ -81,7 +119,17 @@
     }
     .macro-box {
       background: var(--surface); border: 1px solid var(--border);
-      border-radius: 10px; padding: 10px 12px;
+      border-radius: 10px; padding: 10px 12px; transition: border-color 0.15s;
+    }
+    .macro-box.macro-alert {
+      border-color: rgba(245,158,11,0.7);
+      background: rgba(245,158,11,0.06);
+      cursor: pointer;
+    }
+    .macro-box.macro-alert-err {
+      border-color: rgba(239,68,68,0.75);
+      background: rgba(239,68,68,0.08);
+      cursor: pointer;
     }
     .macro-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
     .macro-name { font-size: 11px; color: var(--muted); font-weight: 600; }
@@ -130,16 +178,46 @@
     .bar-fill { height: 100%; border-radius: 99px; }
 
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.68);
-      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+      position: fixed; inset: 0; background: rgba(0,0,0,0.72);
+      display: none; align-items: center; justify-content: center; padding: 14px; z-index: 50;
     }
     .modal {
       background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
-      max-width: 560px; width: 100%; padding: 18px; max-height: 90vh; overflow-y: auto;
+      max-width: 600px; width: 100%; padding: 18px; max-height: 92vh; overflow-y: auto;
     }
     .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
-    .form-field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    @media (max-width: 520px) { .form-grid { grid-template-columns: 1fr; } }
+    .form-field { padding: 8px; border-radius: 8px; border: 1px solid transparent; background: rgba(255,255,255,0.02); }
+    .form-field.field-alert {
+      border-color: rgba(245,158,11,0.65);
+      background: rgba(245,158,11,0.08);
+    }
+    .form-field label {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      font-size: 12px; color: var(--muted); margin-bottom: 5px;
+    }
+    .form-field label a { color: #93c5fd; text-decoration: none; font-size: 11px; }
     .form-field input { width: 100%; }
+    .field-meta { font-size: 10px; color: var(--muted); margin-top: 4px; }
+
+    .gh-box {
+      margin-top: 14px; background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px;
+    }
+    .gh-box summary {
+      cursor: pointer; font-size: 13px; font-weight: 700; list-style: none;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .gh-grid { display: grid; grid-template-columns: 1fr 1fr 90px; gap: 8px; margin-top: 8px; }
+    @media (max-width: 520px) { .gh-grid { grid-template-columns: 1fr; } }
+    .save-status {
+      display: none; margin-top: 12px; padding: 10px 12px; border-radius: 8px;
+      font-size: 12px; line-height: 1.5;
+    }
+    .save-status.info { background: rgba(59,130,246,0.14); border: 1px solid rgba(59,130,246,0.45); color: #bfdbfe; }
+    .save-status.ok   { background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.5); color: #a7f3d0; }
+    .save-status.err  { background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.5); color: #fecaca; }
+    .save-status a { color: #93c5fd; font-weight: 700; }
     .footer-note { margin-top: 20px; font-size: 12px; color: var(--muted); text-align: center; }
   </style>
 </head>
@@ -152,9 +230,13 @@
       </div>
       <div class="header-actions">
         <select id="dateSelect" title="기록 날짜 선택"></select>
-        <button id="openManualBtn">⚙️ 수동 지표 보정</button>
+        <button id="refreshBtn" title="최신 데이터 새로고침">🔄</button>
+        <button id="openManualBtn">⚙️ 지표 보정</button>
       </div>
     </header>
+
+    <!-- 수집 실패 / 월간 갱신 필요 시에만 나타나는 자동 경고 배너 -->
+    <section class="alert-banner" id="alertBanner"></section>
 
     <section class="kpi-grid" id="kpiGrid"></section>
 
@@ -217,38 +299,109 @@
     </div>
   </div>
 
-  <!-- 수동 지표 보정 모달 -->
+  <!-- 수동 지표 보정 & GitHub 원클릭 저장 모달 -->
   <div class="modal-backdrop" id="manualModal">
     <div class="modal">
       <div class="section-head">
-        <h3 class="section-title">⚙️ 주간 수동 지표 입력 & config.json 내보내기</h3>
+        <h3 class="section-title">⚙️ 수동 지표 보정 & GitHub 원클릭 저장</h3>
         <button id="closeManualBtn">닫기</button>
       </div>
       <p class="subtitle">
-        AAII Bull/Bear·Put/Call·시장 이평선 상회 비율 등 자동 수집이 막힌 날에 아래 값을 입력하면
-        <b>수정된 config.json</b>을 다운로드할 수 있습니다. 기존 폴더의 config.json에 덮어쓰고 재실행하세요.
+        자동 수집이 막힌 지표(주황색 강조)만 값을 입력하고 <b>GitHub에 바로 저장</b>을 누르면,
+        <code>config.json</code>이 자동 수정되고 약 1~2분 뒤 대시보드 전체 점수가 재계산됩니다.
       </p>
-      <div class="form-grid">
-        <div class="form-field"><label>시장 200일선 상회 (%)</label><input type="number" step="0.1" id="mSma200" /></div>
-        <div class="form-field"><label>시장 50일선 상회 (%)</label><input type="number" step="0.1" id="mSma50" /></div>
-        <div class="form-field"><label>AAII Bull/Bear Spread (%)</label><input type="number" step="0.1" id="mBullBear" /></div>
-        <div class="form-field"><label>Equity Put/Call Ratio</label><input type="number" step="0.01" id="mPutCall" /></div>
-        <div class="form-field"><label>VIX 백업값</label><input type="number" step="0.1" id="mVix" /></div>
-        <div class="form-field"><label>FINRA Margin Debt 전년비 (%)</label><input type="number" step="0.1" id="mMargin" /></div>
-        <div class="form-field"><label>HY Spread 백업값 (%)</label><input type="number" step="0.01" id="mHy" /></div>
-        <div class="form-field"><label>시장 P/E 기준값</label><input type="number" step="0.1" id="mMktPe" /></div>
-        <div class="form-field"><label>MSTR mNAV 수동 기준값</label><input type="number" step="0.05" id="mMstrMnav" /></div>
+
+      <div class="form-grid" id="manualFormGrid">
+        <div class="form-field" data-key="sma200">
+          <label><span>시장 200일선 상회 (%)</span><a href="https://www.barchart.com/stocks/quotes/$MMTH" target="_blank" rel="noopener">확인 ↗</a></label>
+          <input type="number" step="0.1" id="mSma200" />
+          <div class="field-meta" id="meta_sma200"></div>
+        </div>
+        <div class="form-field" data-key="sma50">
+          <label><span>시장 50일선 상회 (%)</span><a href="https://www.barchart.com/stocks/quotes/$MMFI" target="_blank" rel="noopener">확인 ↗</a></label>
+          <input type="number" step="0.1" id="mSma50" />
+          <div class="field-meta" id="meta_sma50"></div>
+        </div>
+        <div class="form-field" data-key="bull_bear">
+          <label><span>AAII Bull/Bear (%)</span><a href="https://www.aaii.com/sentimentsurvey" target="_blank" rel="noopener">확인 ↗</a></label>
+          <input type="number" step="0.1" id="mBullBear" />
+          <div class="field-meta" id="meta_bull_bear"></div>
+        </div>
+        <div class="form-field" data-key="put_call">
+          <label><span>Equity Put/Call Ratio</span><a href="https://www.cboe.com/us/options/market_statistics/daily/" target="_blank" rel="noopener">확인 ↗</a></label>
+          <input type="number" step="0.01" id="mPutCall" />
+          <div class="field-meta" id="meta_put_call"></div>
+        </div>
+        <div class="form-field" data-key="vix">
+          <label><span>VIX 지수</span><a href="https://finance.yahoo.com/quote/%5EVIX/" target="_blank" rel="noopener">확인 ↗</a></label>
+          <input type="number" step="0.1" id="mVix" />
+          <div class="field-meta" id="meta_vix"></div>
+        </div>
+        <div class="form-field" data-key="margin_debt">
+          <label><span>FINRA Margin Debt (%)</span><a href="https://www.finra.org/rules-guidance/key-topics/margin-accounts/margin-statistics" target="_blank" rel="noopener">확인 ↗</a></label>
+          <input type="number" step="0.1" id="mMargin" />
+          <div class="field-meta" id="meta_margin_debt"></div>
+        </div>
+        <div class="form-field" data-key="hy_spread">
+          <label><span>HY Spread (%)</span><a href="https://fred.stlouisfed.org/series/BAMLH0A0HYM2" target="_blank" rel="noopener">확인 ↗</a></label>
+          <input type="number" step="0.01" id="mHy" />
+          <div class="field-meta" id="meta_hy_spread"></div>
+        </div>
+        <div class="form-field" data-key="market_pe">
+          <label><span>시장 P/E 기준값</span><a href="https://www.multpl.com/s-p-500-pe-ratio" target="_blank" rel="noopener">확인 ↗</a></label>
+          <input type="number" step="0.1" id="mMktPe" />
+          <div class="field-meta" id="meta_market_pe"></div>
+        </div>
+        <div class="form-field" data-key="mstr_mnav">
+          <label><span>MSTR mNAV 수동 기준</span></label>
+          <input type="number" step="0.05" id="mMstrMnav" />
+          <div class="field-meta" id="meta_mstr_mnav"></div>
+        </div>
       </div>
-      <div style="margin-top:14px; display:flex; gap:8px; justify-content:flex-end;">
-        <button class="primary" id="downloadConfigBtn">💾 config.json 다운로드</button>
+
+      <!-- GitHub 토큰 설정 (내 기기 localStorage 전용) -->
+      <details class="gh-box" id="ghSettingsBox">
+        <summary>
+          <span>🔑 GitHub 원클릭 저장 연결 설정</span>
+          <span class="badge b-src" id="ghTokenBadge">⚪ 미연결</span>
+        </summary>
+        <div style="margin-top:10px;">
+          <label style="display:block;font-size:11px;color:var(--muted);margin-bottom:4px;">
+            Fine-grained PAT 토큰 (Contents: Read and write 권한 · 내 브라우저에만 저장됨)
+          </label>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <input type="password" id="ghTokenInput" placeholder="github_pat_..." style="flex:1;min-width:180px;" />
+            <button id="saveTokenBtn">토큰 저장</button>
+            <button class="danger-btn" id="clearTokenBtn">삭제</button>
+          </div>
+          <div class="gh-grid">
+            <div>
+              <label style="display:block;font-size:10px;color:var(--muted);margin-bottom:3px;">소유자 (Owner)</label>
+              <input type="text" id="ghOwnerInput" style="width:100%;" />
+            </div>
+            <div>
+              <label style="display:block;font-size:10px;color:var(--muted);margin-bottom:3px;">저장소 (Repo)</label>
+              <input type="text" id="ghRepoInput" style="width:100%;" />
+            </div>
+            <div>
+              <label style="display:block;font-size:10px;color:var(--muted);margin-bottom:3px;">브랜치</label>
+              <input type="text" id="ghBranchInput" style="width:100%;" />
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <div class="save-status" id="saveStatus"></div>
+
+      <div style="margin-top:14px; display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end;">
+        <button id="downloadConfigBtn">💾 파일 다운로드</button>
+        <button class="primary" id="pushGithubBtn">🚀 GitHub에 바로 저장 & 자동 갱신</button>
       </div>
     </div>
   </div>
 
-  <!-- DATA_INJECT_MARKER -->
-  <script src="data.js"></script>
   <script>
-    (function () {
+    window.__initScannerApp = function () {
       const historyData = window.SCANNER_HISTORY || { snapshots: [] };
       const configData = window.SCANNER_CONFIG || null;
       const snapshots = historyData.snapshots || [];
@@ -259,6 +412,41 @@
       let sortKey = "total";
       let sortAsc = true;
       let selectedTicker = null;
+
+      const LS_TOKEN = "scanner_gh_pat";
+      const LS_OWNER = "scanner_gh_owner";
+      const LS_REPO = "scanner_gh_repo";
+      const LS_BRANCH = "scanner_gh_branch";
+
+      function todayKstStr() {
+        const now = new Date();
+        const kst = new Date(now.getTime() + 9 * 3600 * 1000);
+        return kst.toISOString().slice(0, 10);
+      }
+
+      function utf8ToBase64(str) {
+        const bytes = new TextEncoder().encode(str);
+        let bin = "";
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin);
+      }
+
+      function base64ToUtf8(b64) {
+        const bin = atob(b64.replace(/\s/g, ""));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new TextDecoder("utf-8").decode(bytes);
+      }
+
+      function getGhSettings() {
+        const mm = (configData && configData.manual_meta) || {};
+        return {
+          token: (localStorage.getItem(LS_TOKEN) || "").trim(),
+          owner: (localStorage.getItem(LS_OWNER) || mm.github_owner || "ndw0505-hash").trim(),
+          repo: (localStorage.getItem(LS_REPO) || mm.github_repo || "My-Stock-Scanner").trim(),
+          branch: (localStorage.getItem(LS_BRANCH) || mm.github_branch || "main").trim(),
+        };
+      }
 
       function judgeInfo(score) {
         if (score >= 4.0) return { label: "광기 · 분할 매도", cls: "b-mad", color: "#ef4444" };
@@ -311,6 +499,46 @@
         trendSel.addEventListener("change", () => renderTrendChart());
       }
 
+      function renderAlertBanner(snap) {
+        const banner = document.getElementById("alertBanner");
+        const alerts = (snap && snap.alerts) || [];
+        if (alerts.length === 0) {
+          banner.style.display = "none";
+          banner.innerHTML = "";
+          return;
+        }
+        const hasError = alerts.some(a => a.level === "error");
+        banner.className = "alert-banner" + (hasError ? " is-error" : "");
+        banner.style.display = "block";
+        banner.innerHTML = `
+          <div class="alert-top">
+            <div class="alert-title">
+              🔔 수동 확인 필요 (${alerts.length}개 지표) — 자동 수집이 막혔거나 월간 갱신 시점입니다
+            </div>
+            <button class="warn-btn" id="bannerFixBtn">✏️ 바로 수정 · GitHub 저장</button>
+          </div>
+          <ul class="alert-list">
+            ${alerts.map(a => `
+              <li class="alert-item">
+                <div>
+                  <span class="badge ${a.level === 'error' ? 'b-mad' : 'b-heat'}" style="margin-right:6px;">${a.level === 'error' ? '실패' : '확인'}</span>
+                  <b>${a.label}</b>
+                  <span style="color:var(--muted);margin-left:6px;">${a.reason} (현재값: ${a.current_value})</span>
+                </div>
+                <div style="display:flex;gap:10px;align-items:center;">
+                  ${a.ref_url ? `<a href="${a.ref_url}" target="_blank" rel="noopener">🔗 ${a.ref_name || '출처 확인'} ↗</a>` : ""}
+                  <button data-focus-input="${a.input_id || ''}" class="quick-fix-btn" style="padding:4px 8px;font-size:11px;">입력</button>
+                </div>
+              </li>
+            `).join("")}
+          </ul>
+        `;
+        document.getElementById("bannerFixBtn").addEventListener("click", () => openManualModal(alerts[0].input_id));
+        banner.querySelectorAll(".quick-fix-btn").forEach(btn => {
+          btn.addEventListener("click", () => openManualModal(btn.getAttribute("data-focus-input")));
+        });
+      }
+
       function renderKPIs(snap) {
         document.getElementById("metaSubtitle").textContent =
           `최근 업데이트: ${snap.updated_at} · 누적 기록 ${snapshots.length}회 · 종목 ${snap.items.length}개`;
@@ -352,23 +580,29 @@
       function renderMacroStrip(snap) {
         const m = snap.market;
         const c = snap.contrarian;
+        const alertMap = {};
+        ((snap && snap.alerts) || []).forEach(a => { alertMap[a.key] = a; });
+
         const boxes = [
-          { name: "시장 P/E", val: m.market_pe, score: m.market_pe_score, src: m.market_pe_source },
-          { name: "시장 200일 상회", val: m.sma200_pct + "%", score: m.sma200_score, src: m.sma200_source },
-          { name: "시장 50일 상회", val: m.sma50_pct + "%", score: m.sma50_score, src: m.sma50_source },
-          { name: "Bull/Bear", val: c.bull_bear.value + "%", score: c.bull_bear.score, src: c.bull_bear.source },
-          { name: "Put/Call", val: c.put_call.value, score: c.put_call.score, src: c.put_call.source },
-          { name: "VIX 지수", val: c.vix.value, score: c.vix.score, src: c.vix.source },
-          { name: "Margin Debt", val: c.margin_debt.value + "%", score: c.margin_debt.score, src: c.margin_debt.source },
-          { name: "HY Spread", val: c.hy_spread.value + "%", score: c.hy_spread.score, src: c.hy_spread.source }
+          { key: "market_pe",   inputId: "mMktPe",    name: "시장 P/E",       val: m.market_pe,            score: m.market_pe_score,   src: m.market_pe_source },
+          { key: "sma200",      inputId: "mSma200",   name: "시장 200일 상회", val: m.sma200_pct + "%",     score: m.sma200_score,      src: m.sma200_source },
+          { key: "sma50",       inputId: "mSma50",    name: "시장 50일 상회",  val: m.sma50_pct + "%",      score: m.sma50_score,       src: m.sma50_source },
+          { key: "bull_bear",   inputId: "mBullBear", name: "Bull/Bear",      val: c.bull_bear.value + "%", score: c.bull_bear.score,  src: c.bull_bear.source },
+          { key: "put_call",    inputId: "mPutCall",  name: "Put/Call",       val: c.put_call.value,       score: c.put_call.score,    src: c.put_call.source },
+          { key: "vix",         inputId: "mVix",      name: "VIX 지수",       val: c.vix.value,            score: c.vix.score,         src: c.vix.source },
+          { key: "margin_debt", inputId: "mMargin",   name: "Margin Debt",    val: c.margin_debt.value + "%", score: c.margin_debt.score, src: c.margin_debt.source },
+          { key: "hy_spread",   inputId: "mHy",       name: "HY Spread",      val: c.hy_spread.value + "%", score: c.hy_spread.score,  src: c.hy_spread.source }
         ];
         document.getElementById("macroStrip").innerHTML = boxes.map(b => {
           const j = judgeInfo(b.score);
+          const al = alertMap[b.key];
+          const boxCls = al ? (al.level === "error" ? "macro-box macro-alert-err" : "macro-box macro-alert") : "macro-box";
+          const srcCls = al ? "badge b-src-warn" : "badge b-src";
           return `
-            <div class="macro-box">
+            <div class="${boxCls}" data-input="${b.inputId}" title="${al ? al.reason + ' (클릭하여 수정)' : ''}">
               <div class="macro-top">
-                <span class="macro-name">${b.name}</span>
-                <span class="badge b-src">${b.src}</span>
+                <span class="macro-name">${al ? "🔔 " : ""}${b.name}</span>
+                <span class="${srcCls}">${b.src}</span>
               </div>
               <div class="macro-num">
                 <span>${b.val}</span>
@@ -377,6 +611,10 @@
             </div>
           `;
         }).join("");
+
+        document.querySelectorAll(".macro-box.macro-alert, .macro-box.macro-alert-err").forEach(el => {
+          el.addEventListener("click", () => openManualModal(el.getAttribute("data-input")));
+        });
       }
 
       function renderQuadrant(snap) {
@@ -396,7 +634,6 @@
           gridLines += `<text x="${pad.l-10}" y="${y+4}" fill="#94a3b8" font-size="11" text-anchor="end">${i}</text>`;
         }
 
-        // 1) 동일 좌표에 몰린 점들을 원형 링으로 미세 분산
         const groups = {};
         snap.items.forEach((it, idx) => {
           const k = `${it.scores.chart.toFixed(2)}_${it.scores.valuation.toFixed(2)}`;
@@ -418,16 +655,11 @@
             dy = Math.sin(angle) * radius;
           }
           return {
-            it,
-            x: bx + dx,
-            y: by + dy,
-            r: it.holding ? 6.5 : 5.2,
-            lw: it.ticker.length * 6.8 + 10,
-            lh: 15
+            it, x: bx + dx, y: by + dy, r: it.holding ? 6.5 : 5.2,
+            lw: it.ticker.length * 6.8 + 10, lh: 15
           };
         });
 
-        // 2) 2D 충돌 회피 라벨 배치 (라벨끼리 & 점과 절대 겹치지 않도록 자동 탐색)
         const boxesOverlap = (a, b, m = 2.5) => !(
           a.x2 + m <= b.x1 || b.x2 + m <= a.x1 || a.y2 + m <= b.y1 || b.y2 + m <= a.y1
         );
@@ -445,22 +677,16 @@
         const placedBoxes = [];
 
         const placements = nodes.map(node => {
-          let best = null;
-          let bestCost = 1e9;
+          let best = null, bestCost = 1e9;
           for (const rad of radii) {
             for (const [ux, uy] of dirs) {
               const norm = Math.hypot(ux, uy);
               const ox = (ux / norm) * (rad + (Math.abs(ux) > 0.3 ? node.lw / 2 : 0));
               const oy = (uy / norm) * (rad + (Math.abs(uy) > 0.3 ? node.lh / 2 : 0));
-              const lx = node.x + ox;
-              const ly = node.y + oy;
+              const lx = node.x + ox, ly = node.y + oy;
               const box = {
-                x1: lx - node.lw / 2,
-                y1: ly - node.lh / 2,
-                x2: lx + node.lw / 2,
-                y2: ly + node.lh / 2,
-                cx: lx,
-                cy: ly
+                x1: lx - node.lw / 2, y1: ly - node.lh / 2,
+                x2: lx + node.lw / 2, y2: ly + node.lh / 2, cx: lx, cy: ly
               };
               if (box.x1 < pad.l + 2 || box.x2 > W - 4 || box.y1 < 4 || box.y2 > H - pad.b + 4) continue;
               let lblHits = 0;
@@ -469,10 +695,7 @@
               for (const dn of nodes) if (boxHitsDot(box, dn, 2.0)) dotHits++;
               const dist = Math.hypot(lx - node.x, ly - node.y);
               const cost = lblHits * 10000 + dotHits * 1500 + dist;
-              if (cost < bestCost) {
-                bestCost = cost;
-                best = { box, lblHits, dotHits, dist };
-              }
+              if (cost < bestCost) { bestCost = cost; best = { box, lblHits, dotHits, dist }; }
             }
             if (best && best.lblHits === 0 && best.dotHits === 0) break;
           }
@@ -496,13 +719,10 @@
         }).join("");
 
         const dotsSvg = placements.map(({ node }) => {
-          const it = node.it;
-          const j = judgeInfo(it.scores.total);
-          const stroke = it.holding ? "#ffffff" : "#0b101b";
-          const sw = it.holding ? 2 : 1;
+          const it = node.it, j = judgeInfo(it.scores.total);
           return `
             <g class="q-dot" data-ticker="${it.ticker}" style="cursor:pointer">
-              <circle cx="${node.x.toFixed(1)}" cy="${node.y.toFixed(1)}" r="${node.r}" fill="${j.color}" fill-opacity="0.92" stroke="${stroke}" stroke-width="${sw}">
+              <circle cx="${node.x.toFixed(1)}" cy="${node.y.toFixed(1)}" r="${node.r}" fill="${j.color}" fill-opacity="0.92" stroke="${it.holding ? '#ffffff' : '#0b101b'}" stroke-width="${it.holding ? 2 : 1}">
                 <title>${it.ticker} (${it.name}) | 차트 ${it.scores.chart} / 적정주가 ${it.scores.valuation} / 종합 ${it.scores.total}</title>
               </circle>
             </g>
@@ -510,8 +730,7 @@
         }).join("");
 
         const labelsSvg = placements.map(({ node, box }) => {
-          const it = node.it;
-          const isHold = it.holding;
+          const it = node.it, isHold = it.holding;
           return `
             <g class="q-dot" data-ticker="${it.ticker}" style="cursor:pointer">
               <rect x="${box.x1.toFixed(1)}" y="${box.y1.toFixed(1)}" width="${node.lw.toFixed(1)}" height="${node.lh}" rx="4" fill="#0b101b" fill-opacity="0.82" stroke="${isHold ? '#60a5fa' : '#263554'}" stroke-width="${isHold ? 1 : 0.7}" />
@@ -531,9 +750,7 @@
             <text x="${pad.l+plotW-8}" y="${pad.t+16}" fill="#f87171" font-size="11" font-weight="700" text-anchor="end">과열·광기 (분할매도)</text>
             <text x="${pad.l + plotW/2}" y="${H-3}" fill="#94a3b8" font-size="11" text-anchor="middle">차트 판독기 점수 (1~5) →</text>
             <text x="12" y="${pad.t + plotH/2}" fill="#94a3b8" font-size="11" text-anchor="middle" transform="rotate(-90 12 ${pad.t + plotH/2})">적정주가 점수 (1~5) →</text>
-            ${leadersSvg}
-            ${dotsSvg}
-            ${labelsSvg}
+            ${leadersSvg}${dotsSvg}${labelsSvg}
           </svg>
         `;
 
@@ -604,13 +821,11 @@
 
         document.getElementById("trendChart").innerHTML = `
           <svg viewBox="0 0 ${W} ${H}">
-            ${legendText}
-            ${grid}
+            ${legendText}${grid}
             ${makeLine("primary", "#3b82f6")}
             ${makeLine("secondary", "#f59e0b")}
             ${sel !== "__ALL__" ? makeLine("tertiary", "#10b981") : ""}
-            ${markers}
-            ${hint}
+            ${markers}${hint}
           </svg>
         `;
       }
@@ -798,7 +1013,7 @@
         const snap = snapshots[currentIdx];
         if (!snap) {
           document.getElementById("metaSubtitle").textContent =
-            "초기화 완료 (15개 종목 · 보유 0개) · GitHub Actions 실행 후 오늘 데이터부터 누적됩니다.";
+            "초기화 완료 · GitHub Actions 실행 후 오늘 데이터부터 누적됩니다.";
           document.getElementById("kpiGrid").innerHTML = `
             <div class="card"><div class="kpi-label">전체 종목 평균 점수</div><div class="kpi-val">-</div><div class="kpi-sub">수집 대기 중</div></div>
             <div class="card"><div class="kpi-label">역발상 판독기 (시장 심리)</div><div class="kpi-val">-</div><div class="kpi-sub">수집 대기 중</div></div>
@@ -809,6 +1024,7 @@
             `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:24px;">GitHub Actions에서 Daily Stock Scanner Update를 실행하면 오늘 데이터가 채워집니다.</td></tr>`;
           return;
         }
+        renderAlertBanner(snap);
         renderKPIs(snap);
         renderMacroStrip(snap);
         renderQuadrant(snap);
@@ -817,7 +1033,11 @@
         renderDetail(snap);
       }
 
-      // Filter, Search, Sort bindings
+      // Filter, Search, Sort, Refresh bindings
+      document.getElementById("refreshBtn").addEventListener("click", () => {
+        window.location.reload();
+      });
+
       document.querySelectorAll("#filterBtns button").forEach(btn => {
         btn.addEventListener("click", () => {
           document.querySelectorAll("#filterBtns button").forEach(b => b.classList.remove("active"));
@@ -841,40 +1061,159 @@
         });
       });
 
-      // Manual Override Modal
+      // ==========================================================
+      // 수동 지표 보정 모달 & GitHub 원클릭 저장
+      // ==========================================================
       const modal = document.getElementById("manualModal");
-      document.getElementById("openManualBtn").addEventListener("click", () => {
+      const statusBox = document.getElementById("saveStatus");
+      const ghBox = document.getElementById("ghSettingsBox");
+
+      function setStatus(type, htmlMsg) {
+        statusBox.className = "save-status " + type;
+        statusBox.innerHTML = htmlMsg;
+        statusBox.style.display = "block";
+      }
+
+      function syncGhUi() {
+        const gh = getGhSettings();
+        document.getElementById("ghTokenInput").value = gh.token;
+        document.getElementById("ghOwnerInput").value = gh.owner;
+        document.getElementById("ghRepoInput").value = gh.repo;
+        document.getElementById("ghBranchInput").value = gh.branch;
+        const badge = document.getElementById("ghTokenBadge");
+        if (gh.token) {
+          badge.textContent = "🟢 토큰 연결됨";
+          badge.className = "badge b-fear";
+          ghBox.open = false;
+        } else {
+          badge.textContent = "⚪ 토큰 미연결";
+          badge.className = "badge b-src-warn";
+          ghBox.open = true;
+        }
+      }
+
+      function readFormValues() {
+        return {
+          sma200: parseFloat(document.getElementById("mSma200").value),
+          sma50: parseFloat(document.getElementById("mSma50").value),
+          market_pe: parseFloat(document.getElementById("mMktPe").value),
+          bull_bear: parseFloat(document.getElementById("mBullBear").value),
+          put_call: parseFloat(document.getElementById("mPutCall").value),
+          vix: parseFloat(document.getElementById("mVix").value),
+          margin_debt: parseFloat(document.getElementById("mMargin").value),
+          hy_spread: parseFloat(document.getElementById("mHy").value),
+          mstr_mnav: parseFloat(document.getElementById("mMstrMnav").value),
+        };
+      }
+
+      function applyFormToConfig(baseCfg, formVals, alertedKeys) {
+        const nextCfg = JSON.parse(JSON.stringify(baseCfg));
+        if (!nextCfg.manual_meta) nextCfg.manual_meta = {};
+        if (!nextCfg.manual_meta.updated_at) nextCfg.manual_meta.updated_at = {};
+        const today = todayKstStr();
+
+        const setIfValid = (key, curVal, newVal, setter) => {
+          if (Number.isFinite(newVal)) {
+            const changed = Math.abs(Number(curVal) - newVal) > 1e-6;
+            setter(newVal);
+            if (changed || alertedKeys.has(key)) {
+              nextCfg.manual_meta.updated_at[key] = today;
+            }
+          }
+        };
+
+        setIfValid("sma200", nextCfg.market_baseline.manual_market_sma200_pct, formVals.sma200, v => { nextCfg.market_baseline.manual_market_sma200_pct = v; });
+        setIfValid("sma50", nextCfg.market_baseline.manual_market_sma50_pct, formVals.sma50, v => { nextCfg.market_baseline.manual_market_sma50_pct = v; });
+        setIfValid("market_pe", nextCfg.market_baseline.market_pe_base, formVals.market_pe, v => { nextCfg.market_baseline.market_pe_base = v; });
+        setIfValid("bull_bear", nextCfg.contrarian_manual_fallback.bull_bear_spread, formVals.bull_bear, v => { nextCfg.contrarian_manual_fallback.bull_bear_spread = v; });
+        setIfValid("put_call", nextCfg.contrarian_manual_fallback.put_call_ratio, formVals.put_call, v => { nextCfg.contrarian_manual_fallback.put_call_ratio = v; });
+        setIfValid("vix", nextCfg.contrarian_manual_fallback.vix, formVals.vix, v => { nextCfg.contrarian_manual_fallback.vix = v; });
+        setIfValid("margin_debt", nextCfg.contrarian_manual_fallback.margin_debt_yoy, formVals.margin_debt, v => { nextCfg.contrarian_manual_fallback.margin_debt_yoy = v; });
+        setIfValid("hy_spread", nextCfg.contrarian_manual_fallback.hy_spread, formVals.hy_spread, v => { nextCfg.contrarian_manual_fallback.hy_spread = v; });
+
+        const nextMstr = (nextCfg.stocks || []).find(s => s.ticker === "MSTR");
+        if (nextMstr && nextMstr.mnav_config) {
+          setIfValid("mstr_mnav", nextMstr.mnav_config.manual_mnav, formVals.mstr_mnav, v => { nextMstr.mnav_config.manual_mnav = v; });
+        }
+        return nextCfg;
+      }
+
+      function openManualModal(focusInputId) {
+        statusBox.style.display = "none";
+        const snap = snapshots[currentIdx];
+        const alerts = (snap && snap.alerts) || [];
+        const alertKeys = new Set(alerts.map(a => a.key));
+        const health = (snap && snap.health) || {};
+        const updMap = (configData && configData.manual_meta && configData.manual_meta.updated_at) || {};
+
         if (configData) {
-          document.getElementById("mSma200").value = configData.market_baseline.manual_market_sma200_pct;
-          document.getElementById("mSma50").value = configData.market_baseline.manual_market_sma50_pct;
+          document.getElementById("mSma200").value = snap ? snap.market.sma200_pct : configData.market_baseline.manual_market_sma200_pct;
+          document.getElementById("mSma50").value = snap ? snap.market.sma50_pct : configData.market_baseline.manual_market_sma50_pct;
           document.getElementById("mMktPe").value = configData.market_baseline.market_pe_base;
-          document.getElementById("mBullBear").value = configData.contrarian_manual_fallback.bull_bear_spread;
-          document.getElementById("mPutCall").value = configData.contrarian_manual_fallback.put_call_ratio;
-          document.getElementById("mVix").value = configData.contrarian_manual_fallback.vix;
-          document.getElementById("mMargin").value = configData.contrarian_manual_fallback.margin_debt_yoy;
-          document.getElementById("mHy").value = configData.contrarian_manual_fallback.hy_spread;
+          document.getElementById("mBullBear").value = snap ? snap.contrarian.bull_bear.value : configData.contrarian_manual_fallback.bull_bear_spread;
+          document.getElementById("mPutCall").value = snap ? snap.contrarian.put_call.value : configData.contrarian_manual_fallback.put_call_ratio;
+          document.getElementById("mVix").value = snap ? snap.contrarian.vix.value : configData.contrarian_manual_fallback.vix;
+          document.getElementById("mMargin").value = snap ? snap.contrarian.margin_debt.value : configData.contrarian_manual_fallback.margin_debt_yoy;
+          document.getElementById("mHy").value = snap ? snap.contrarian.hy_spread.value : configData.contrarian_manual_fallback.hy_spread;
           const mstrCfg = (configData.stocks || []).find(s => s.ticker === "MSTR");
           document.getElementById("mMstrMnav").value = (mstrCfg && mstrCfg.mnav_config) ? mstrCfg.mnav_config.manual_mnav : 1.8;
         }
+
+        document.querySelectorAll("#manualFormGrid .form-field").forEach(field => {
+          const key = field.getAttribute("data-key");
+          const isAlert = alertKeys.has(key);
+          field.classList.toggle("field-alert", isAlert);
+          const metaEl = document.getElementById("meta_" + key);
+          if (metaEl) {
+            const h = health[key];
+            const parts = [];
+            if (isAlert) parts.push("🔔 수정 필요");
+            else if (h && h.auto_ok) parts.push("✅ 자동 수집 정상 (" + h.source + ")");
+            if (updMap[key]) parts.push("최근 수동보정: " + updMap[key]);
+            metaEl.textContent = parts.join(" · ");
+          }
+        });
+
+        syncGhUi();
         modal.style.display = "flex";
-      });
+
+        if (focusInputId) {
+          const el = document.getElementById(focusInputId);
+          if (el) { setTimeout(() => { el.focus(); el.select(); }, 60); }
+        }
+      }
+
+      document.getElementById("openManualBtn").addEventListener("click", () => openManualModal(null));
       document.getElementById("closeManualBtn").addEventListener("click", () => { modal.style.display = "none"; });
+
+      document.getElementById("saveTokenBtn").addEventListener("click", () => {
+        const tok = document.getElementById("ghTokenInput").value.trim();
+        const owner = document.getElementById("ghOwnerInput").value.trim() || "ndw0505-hash";
+        const repo = document.getElementById("ghRepoInput").value.trim() || "My-Stock-Scanner";
+        const branch = document.getElementById("ghBranchInput").value.trim() || "main";
+        if (!tok) {
+          setStatus("err", "토큰 칸이 비어 있습니다. GitHub에서 발급한 <code>github_pat_...</code> 문자열을 붙여넣어 주세요.");
+          return;
+        }
+        localStorage.setItem(LS_TOKEN, tok);
+        localStorage.setItem(LS_OWNER, owner);
+        localStorage.setItem(LS_REPO, repo);
+        localStorage.setItem(LS_BRANCH, branch);
+        syncGhUi();
+        setStatus("ok", "✅ 토큰이 이 기기 브라우저에 저장되었습니다. 이제 <b>GitHub에 바로 저장</b> 버튼을 누르실 수 있습니다.");
+      });
+
+      document.getElementById("clearTokenBtn").addEventListener("click", () => {
+        localStorage.removeItem(LS_TOKEN);
+        syncGhUi();
+        setStatus("info", "저장된 토큰을 브라우저에서 삭제했습니다.");
+      });
+
       document.getElementById("downloadConfigBtn").addEventListener("click", () => {
         if (!configData) return;
-        const nextCfg = JSON.parse(JSON.stringify(configData));
-        nextCfg.market_baseline.manual_market_sma200_pct = parseFloat(document.getElementById("mSma200").value) || 50;
-        nextCfg.market_baseline.manual_market_sma50_pct = parseFloat(document.getElementById("mSma50").value) || 50;
-        nextCfg.market_baseline.market_pe_base = parseFloat(document.getElementById("mMktPe").value) || 22.9;
-        nextCfg.contrarian_manual_fallback.bull_bear_spread = parseFloat(document.getElementById("mBullBear").value) || 0;
-        nextCfg.contrarian_manual_fallback.put_call_ratio = parseFloat(document.getElementById("mPutCall").value) || 0.7;
-        nextCfg.contrarian_manual_fallback.vix = parseFloat(document.getElementById("mVix").value) || 18;
-        nextCfg.contrarian_manual_fallback.margin_debt_yoy = parseFloat(document.getElementById("mMargin").value) || 0;
-        nextCfg.contrarian_manual_fallback.hy_spread = parseFloat(document.getElementById("mHy").value) || 3.5;
-        const nextMstr = (nextCfg.stocks || []).find(s => s.ticker === "MSTR");
-        if (nextMstr && nextMstr.mnav_config) {
-          nextMstr.mnav_config.manual_mnav = parseFloat(document.getElementById("mMstrMnav").value) || 1.8;
-        }
-
+        const snap = snapshots[currentIdx];
+        const alertKeys = new Set(((snap && snap.alerts) || []).map(a => a.key));
+        const nextCfg = applyFormToConfig(configData, readFormValues(), alertKeys);
         const blob = new Blob([JSON.stringify(nextCfg, null, 2)], { type: "application/json;charset=utf-8" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
@@ -882,8 +1221,110 @@
         a.click();
       });
 
+      document.getElementById("pushGithubBtn").addEventListener("click", async () => {
+        // 입력창에 방금 붙여넣은 토큰이 있으면 바로 반영
+        const typedTok = document.getElementById("ghTokenInput").value.trim();
+        if (typedTok && typedTok !== (localStorage.getItem(LS_TOKEN) || "").trim()) {
+          localStorage.setItem(LS_TOKEN, typedTok);
+          localStorage.setItem(LS_OWNER, document.getElementById("ghOwnerInput").value.trim() || "ndw0505-hash");
+          localStorage.setItem(LS_REPO, document.getElementById("ghRepoInput").value.trim() || "My-Stock-Scanner");
+          localStorage.setItem(LS_BRANCH, document.getElementById("ghBranchInput").value.trim() || "main");
+          syncGhUi();
+        }
+
+        const gh = getGhSettings();
+        if (!gh.token) {
+          ghBox.open = true;
+          setStatus("err", "먼저 위 <b>GitHub 원클릭 저장 연결 설정</b>에 발급받은 토큰(<code>github_pat_...</code>)을 입력하고 <b>토큰 저장</b>을 눌러주세요.");
+          return;
+        }
+
+        const btn = document.getElementById("pushGithubBtn");
+        btn.disabled = true;
+        setStatus("info", "⏳ GitHub에서 최신 <code>config.json</code>을 불러오는 중...");
+
+        try {
+          const apiBase = `https://api.github.com/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/contents/config.json`;
+          const reqHeaders = {
+            "Authorization": "Bearer " + gh.token,
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28"
+          };
+
+          const getRes = await fetch(`${apiBase}?ref=${encodeURIComponent(gh.branch)}`, {
+            method: "GET",
+            headers: reqHeaders,
+            cache: "no-store"
+          });
+          if (!getRes.ok) {
+            const errTxt = await getRes.text();
+            if (getRes.status === 401) throw new Error("토큰 인증 실패 (401) — 토큰이 만료되었거나 오타가 있습니다.");
+            if (getRes.status === 404) throw new Error("저장소 또는 config.json을 찾지 못했습니다 (404) — Owner/Repo 이름과 토큰 저장소 권한을 확인하세요.");
+            throw new Error(`조회 실패 (${getRes.status}): ${errTxt.slice(0, 140)}`);
+          }
+          const fileMeta = await getRes.json();
+          const remoteCfg = JSON.parse(base64ToUtf8(fileMeta.content));
+
+          const snap = snapshots[currentIdx];
+          const alertKeys = new Set(((snap && snap.alerts) || []).map(a => a.key));
+          const updatedCfg = applyFormToConfig(remoteCfg, readFormValues(), alertKeys);
+          const today = todayKstStr();
+
+          setStatus("info", "⏳ 수정된 값을 GitHub에 저장하고 자동 재계산을 요청하는 중...");
+
+          const putRes = await fetch(apiBase, {
+            method: "PUT",
+            headers: Object.assign({ "Content-Type": "application/json" }, reqHeaders),
+            body: JSON.stringify({
+              message: `chore: update manual indicators via dashboard (${today})`,
+              content: utf8ToBase64(JSON.stringify(updatedCfg, null, 2) + "\n"),
+              sha: fileMeta.sha,
+              branch: gh.branch
+            })
+          });
+          if (!putRes.ok) {
+            const errTxt = await putRes.text();
+            if (putRes.status === 403) throw new Error("쓰기 권한 거부 (403) — Fine-grained 토큰에서 Contents 권한을 'Read and write'로 설정했는지 확인하세요.");
+            if (putRes.status === 409) throw new Error("저장소 버전 충돌 (409) — 방금 자동 실행과 겹쳤습니다. 10초 뒤 다시 눌러주세요.");
+            throw new Error(`저장 실패 (${putRes.status}): ${errTxt.slice(0, 140)}`);
+          }
+
+          const actionsUrl = `https://github.com/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/actions`;
+          setStatus(
+            "ok",
+            `✅ <b>GitHub 저장 완료!</b><br>` +
+            `GitHub Actions가 자동으로 점수를 재계산해 약 <b>1~2분 뒤</b> 대시보드에 반영됩니다.<br>` +
+            `<a href="${actionsUrl}" target="_blank" rel="noopener">Actions 진행 상황 보기 ↗</a> · ` +
+            `<a href="#" id="reloadAfterSaveLink">대시보드 새로고침 ↻</a>`
+          );
+          const reloadLink = document.getElementById("reloadAfterSaveLink");
+          if (reloadLink) {
+            reloadLink.addEventListener("click", (e) => { e.preventDefault(); window.location.reload(); });
+          }
+        } catch (err) {
+          setStatus("err", `❌ ${err.message || err}`);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
       initSelectors();
       renderAll();
+    };
+  </script>
+
+  <!-- DATA_INJECT_MARKER -->
+  <script>
+    (function loadFreshData() {
+      if (window.SCANNER_HISTORY) {
+        window.__initScannerApp();
+        return;
+      }
+      var s = document.createElement("script");
+      s.src = "data.js?t=" + Date.now();
+      s.onload = function () { window.__initScannerApp(); };
+      s.onerror = function () { window.__initScannerApp(); };
+      document.body.appendChild(s);
     })();
   </script>
 </body>
