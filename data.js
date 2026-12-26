@@ -5,7 +5,7 @@ window.SCANNER_HISTORY = {
     "baseline_date": "2026-10-11",
     "tracking_start_date": "2026-12-17",
     "pe_band_upper_multiplier": 1.2,
-    "growth_target_pe_cap": 60.0,
+    "growth_target_pe_cap": 60,
     "description": "P/E 밴드 상한(평균×1.2) + 4그룹 맞춤 채점 + 8개 매크로 완전 자동화 + 실패 경고 배너 & GitHub 원클릭 저장"
   },
   "snapshots": [
@@ -4953,7 +4953,7 @@ window.SCANNER_HISTORY = {
     },
     {
       "date": "2026-12-26",
-      "updated_at": "2026-12-26 09:54 KST",
+      "updated_at": "2026-12-26 10:04 KST",
       "market": {
         "market_pe": 21.77,
         "market_pe_score": 4,
@@ -4964,7 +4964,7 @@ window.SCANNER_HISTORY = {
         "sma50_pct": 54.9,
         "sma50_score": 3,
         "sma50_source": "자동(S&P500계산)",
-        "btc_price": 49903.8
+        "btc_price": 49840.44
       },
       "contrarian": {
         "bull_bear": {
@@ -4985,14 +4985,14 @@ window.SCANNER_HISTORY = {
         "margin_debt": {
           "value": 22.36,
           "score": 4,
-          "source": "수동/월간"
+          "source": "수동(12/26)"
         },
         "hy_spread": {
-          "value": 3.91,
-          "score": 3,
-          "source": "수동/유지"
+          "value": 3.55,
+          "score": 4,
+          "source": "수동(12/26)"
         },
-        "total": 3.8
+        "total": 4.0
       },
       "health": {
         "market_pe": {
@@ -5007,7 +5007,7 @@ window.SCANNER_HISTORY = {
           "auto_ok": true,
           "fail_streak": 0,
           "last_auto_date": "2026-12-26",
-          "manual_date": null,
+          "manual_date": "2026-12-26",
           "value": 60.0,
           "source": "자동(S&P500계산)"
         },
@@ -5015,7 +5015,7 @@ window.SCANNER_HISTORY = {
           "auto_ok": true,
           "fail_streak": 0,
           "last_auto_date": "2026-12-26",
-          "manual_date": null,
+          "manual_date": "2026-12-26",
           "value": 54.9,
           "source": "자동(S&P500계산)"
         },
@@ -5023,7 +5023,7 @@ window.SCANNER_HISTORY = {
           "auto_ok": true,
           "fail_streak": 0,
           "last_auto_date": "2026-12-26",
-          "manual_date": null,
+          "manual_date": "2026-12-26",
           "value": 14.82,
           "source": "자동(Yahoo)"
         },
@@ -5031,15 +5031,15 @@ window.SCANNER_HISTORY = {
           "auto_ok": false,
           "fail_streak": 1,
           "last_auto_date": null,
-          "manual_date": null,
-          "value": 3.91,
-          "source": "수동/유지"
+          "manual_date": "2026-12-26",
+          "value": 3.55,
+          "source": "수동(12/26)"
         },
         "bull_bear": {
           "auto_ok": true,
           "fail_streak": 0,
           "last_auto_date": "2026-12-26",
-          "manual_date": null,
+          "manual_date": "2026-12-26",
           "value": 8.3,
           "source": "자동(AAII)"
         },
@@ -5047,7 +5047,7 @@ window.SCANNER_HISTORY = {
           "auto_ok": true,
           "fail_streak": 0,
           "last_auto_date": "2026-12-26",
-          "manual_date": null,
+          "manual_date": "2026-12-26",
           "value": 0.44,
           "source": "자동(CBOE)"
         },
@@ -5055,35 +5055,12 @@ window.SCANNER_HISTORY = {
           "auto_ok": false,
           "fail_streak": 1,
           "last_auto_date": null,
-          "manual_date": null,
+          "manual_date": "2026-12-26",
           "value": 22.36,
-          "source": "수동/월간"
+          "source": "수동(12/26)"
         }
       },
-      "alerts": [
-        {
-          "key": "hy_spread",
-          "label": "HY Spread",
-          "level": "warn",
-          "reason": "자동 수집 실패 · 수동 보정 필요",
-          "current_value": 3.91,
-          "fail_streak": 1,
-          "ref_name": "FRED HY Spread",
-          "ref_url": "https://fred.stlouisfed.org/series/BAMLH0A0HYM2",
-          "input_id": "mHy"
-        },
-        {
-          "key": "margin_debt",
-          "label": "Margin Debt (월간)",
-          "level": "warn",
-          "reason": "월간 자동 수집 실패 · 최신 발표값 확인 필요",
-          "current_value": 22.36,
-          "fail_streak": 1,
-          "ref_name": "FINRA 마진 통계",
-          "ref_url": "https://www.finra.org/rules-guidance/key-topics/margin-accounts/margin-statistics",
-          "input_id": "mMargin"
-        }
-      ],
+      "alerts": [],
       "items": [
         {
           "ticker": "NVDA",
@@ -5124,8 +5101,8 @@ window.SCANNER_HISTORY = {
             "div_yield": null,
             "mnav": null,
             "valuation": 1.75,
-            "contrarian": 3.8,
-            "total": 2.68
+            "contrarian": 4.0,
+            "total": 2.75
           },
           "note": "26/3분기 실적 기준 (목표배수 209x → 60x 캡 적용)"
         },
@@ -5168,8 +5145,8 @@ window.SCANNER_HISTORY = {
             "div_yield": null,
             "mnav": null,
             "valuation": 4.75,
-            "contrarian": 3.8,
-            "total": 3.85
+            "contrarian": 4.0,
+            "total": 3.92
           },
           "note": "26/3분기 실적 기준 (목표배수 72x → 60x 캡 적용)"
         },
@@ -5212,8 +5189,8 @@ window.SCANNER_HISTORY = {
             "div_yield": null,
             "mnav": null,
             "valuation": 4.75,
-            "contrarian": 3.8,
-            "total": 3.93
+            "contrarian": 4.0,
+            "total": 4.0
           },
           "note": "26/3분기 실적 기준"
         },
@@ -5256,8 +5233,8 @@ window.SCANNER_HISTORY = {
             "div_yield": null,
             "mnav": null,
             "valuation": 2.0,
-            "contrarian": 3.8,
-            "total": 2.85
+            "contrarian": 4.0,
+            "total": 2.92
           },
           "note": "26/3분기 실적 기준 (목표배수 89x → 60x 캡 적용)"
         },
@@ -5300,8 +5277,8 @@ window.SCANNER_HISTORY = {
             "div_yield": null,
             "mnav": null,
             "valuation": 2.0,
-            "contrarian": 3.8,
-            "total": 2.93
+            "contrarian": 4.0,
+            "total": 3.0
           },
           "note": "26/3분기 실적 기준"
         },
@@ -5344,8 +5321,8 @@ window.SCANNER_HISTORY = {
             "div_yield": null,
             "mnav": null,
             "valuation": 1.75,
-            "contrarian": 3.8,
-            "total": 2.93
+            "contrarian": 4.0,
+            "total": 3.0
           },
           "note": "26/3분기 실적 기준 (목표배수 74x → 60x 캡 적용)"
         },
@@ -5388,8 +5365,8 @@ window.SCANNER_HISTORY = {
             "div_yield": null,
             "mnav": null,
             "valuation": 2.25,
-            "contrarian": 3.8,
-            "total": 2.85
+            "contrarian": 4.0,
+            "total": 2.92
           },
           "note": "26/3분기 실적 기준 (목표배수 113x → 60x 캡 적용)"
         },
@@ -5432,8 +5409,8 @@ window.SCANNER_HISTORY = {
             "div_yield": null,
             "mnav": null,
             "valuation": 3.5,
-            "contrarian": 3.8,
-            "total": 3.43
+            "contrarian": 4.0,
+            "total": 3.5
           },
           "note": "26/3분기 실적 기준"
         },
@@ -5476,8 +5453,8 @@ window.SCANNER_HISTORY = {
             "div_yield": 3,
             "mnav": null,
             "valuation": 3.0,
-            "contrarian": 3.8,
-            "total": 3.27
+            "contrarian": 4.0,
+            "total": 3.33
           },
           "note": "배당·리츠: 5년 평균 배당수익률 대비 현재 배당률 반영 (PEG·성장 목표가 제외)"
         },
@@ -5520,8 +5497,8 @@ window.SCANNER_HISTORY = {
             "div_yield": 4,
             "mnav": null,
             "valuation": 4.0,
-            "contrarian": 3.8,
-            "total": 3.68
+            "contrarian": 4.0,
+            "total": 3.75
           },
           "note": "배당·리츠: 5년 평균 배당수익률 대비 현재 배당률 반영 (PEG·성장 목표가 제외)"
         },
@@ -5564,8 +5541,8 @@ window.SCANNER_HISTORY = {
             "div_yield": 1,
             "mnav": null,
             "valuation": 2.0,
-            "contrarian": 3.8,
-            "total": 2.93
+            "contrarian": 4.0,
+            "total": 3.0
           },
           "note": "배당·리츠: 5년 평균 배당수익률 대비 현재 배당률 반영 (PEG·성장 목표가 제외)"
         },
@@ -5596,7 +5573,7 @@ window.SCANNER_HISTORY = {
           "div_source": null,
           "mnav": 1.8,
           "mnav_source": "수동/기준",
-          "btc_price": 49903.8,
+          "btc_price": 49840.44,
           "scores": {
             "sma50": 1,
             "sma200": 1,
@@ -5608,8 +5585,8 @@ window.SCANNER_HISTORY = {
             "div_yield": null,
             "mnav": 3,
             "valuation": 3.5,
-            "contrarian": 3.8,
-            "total": 3.27
+            "contrarian": 4.0,
+            "total": 3.33
           },
           "note": "코인주: 적자 목표가·P/E 제외, 시장 P/E + mNAV 기준 반영 (btc_holdings·희석주식수 입력 시 매일 자동 계산)"
         },
@@ -5652,8 +5629,8 @@ window.SCANNER_HISTORY = {
             "div_yield": null,
             "mnav": null,
             "valuation": 4.0,
-            "contrarian": 3.8,
-            "total": 3.85
+            "contrarian": 4.0,
+            "total": 3.92
           },
           "note": "26/3분기 실적 기준 (목표배수 278x → 60x 캡 적용)"
         },
@@ -5696,8 +5673,8 @@ window.SCANNER_HISTORY = {
             "div_yield": null,
             "mnav": null,
             "valuation": 2.5,
-            "contrarian": 3.8,
-            "total": 3.1
+            "contrarian": 4.0,
+            "total": 3.17
           },
           "note": "지수 ETF: RSI ≤ 30 공포 완화 · 적정주가는 시장 P/E + ETF P/E 밴드만 반영"
         },
@@ -5740,8 +5717,8 @@ window.SCANNER_HISTORY = {
             "div_yield": null,
             "mnav": null,
             "valuation": 2.5,
-            "contrarian": 3.8,
-            "total": 3.1
+            "contrarian": 4.0,
+            "total": 3.17
           },
           "note": "지수 ETF: RSI ≤ 30 공포 완화 · 적정주가는 시장 P/E + ETF P/E 밴드만 반영"
         }
@@ -5756,7 +5733,7 @@ window.SCANNER_CONFIG = {
     "baseline_date": "2026-10-11",
     "tracking_start_date": "2026-12-17",
     "pe_band_upper_multiplier": 1.2,
-    "growth_target_pe_cap": 60.0,
+    "growth_target_pe_cap": 60,
     "description": "P/E 밴드 상한(평균×1.2) + 4그룹 맞춤 채점 + 8개 매크로 완전 자동화 + 실패 경고 배너 & GitHub 원클릭 저장"
   },
   "manual_meta": {
@@ -5769,28 +5746,28 @@ window.SCANNER_CONFIG = {
     },
     "updated_at": {
       "market_pe": null,
-      "sma200": null,
-      "sma50": null,
-      "bull_bear": null,
-      "put_call": null,
-      "vix": null,
-      "margin_debt": null,
-      "hy_spread": null,
+      "sma200": "2026-12-26",
+      "sma50": "2026-12-26",
+      "bull_bear": "2026-12-26",
+      "put_call": "2026-12-26",
+      "vix": "2026-12-26",
+      "margin_debt": "2026-12-26",
+      "hy_spread": "2026-12-26",
       "mstr_mnav": null
     }
   },
   "market_baseline": {
     "market_pe_base": 22.9,
     "spy_base_price": 778.57,
-    "manual_market_sma200_pct": 55.0,
-    "manual_market_sma50_pct": 52.0
+    "manual_market_sma200_pct": 60,
+    "manual_market_sma50_pct": 54.9
   },
   "contrarian_manual_fallback": {
-    "bull_bear_spread": -1.0,
-    "put_call_ratio": 0.69,
-    "vix": 21.93,
+    "bull_bear_spread": 8.3,
+    "put_call_ratio": 0.44,
+    "vix": 14.82,
     "margin_debt_yoy": 22.36,
-    "hy_spread": 3.91,
+    "hy_spread": 3.55,
     "hy_spread_1y_low": 2.8,
     "manual_scores_override": {
       "enabled": false,
@@ -5813,13 +5790,13 @@ window.SCANNER_CONFIG = {
       "pe_band_low": 17.5,
       "pe_band_avg": 34.6,
       "base_price": 229.28,
-      "base_pe": 19.0,
+      "base_pe": 19,
       "note": "26/3분기 실적 기준 (목표배수 209x → 60x 캡 적용)",
       "fallback_peg": 0.48,
-      "eps_fwd": 9.0,
+      "eps_fwd": 9,
       "target_multiple_raw": 209.18,
-      "target_pe_cap": 60.0,
-      "target_price": 540.0
+      "target_pe_cap": 60,
+      "target_price": 540
     },
     {
       "ticker": "TSLA",
@@ -5837,7 +5814,7 @@ window.SCANNER_CONFIG = {
       "fallback_peg": 4.54,
       "eps_fwd": 1.79,
       "target_multiple_raw": 71.68,
-      "target_pe_cap": 60.0,
+      "target_pe_cap": 60,
       "target_price": 107.4
     },
     {
@@ -5856,7 +5833,7 @@ window.SCANNER_CONFIG = {
       "fallback_peg": 2.71,
       "eps_fwd": 8.79,
       "target_multiple_raw": 27.2,
-      "target_pe_cap": 60.0,
+      "target_pe_cap": 60,
       "target_price": 239.09
     },
     {
@@ -5875,7 +5852,7 @@ window.SCANNER_CONFIG = {
       "fallback_peg": 0.86,
       "eps_fwd": 16.82,
       "target_multiple_raw": 88.8,
-      "target_pe_cap": 60.0,
+      "target_pe_cap": 60,
       "target_price": 1009.2
     },
     {
@@ -5894,7 +5871,7 @@ window.SCANNER_CONFIG = {
       "fallback_peg": 1.62,
       "eps_fwd": 19.67,
       "target_multiple_raw": 48.3,
-      "target_pe_cap": 60.0,
+      "target_pe_cap": 60,
       "target_price": 950.06
     },
     {
@@ -5913,7 +5890,7 @@ window.SCANNER_CONFIG = {
       "fallback_peg": 1.48,
       "eps_fwd": 12.22,
       "target_multiple_raw": 74.14,
-      "target_pe_cap": 60.0,
+      "target_pe_cap": 60,
       "target_price": 733.2
     },
     {
@@ -5924,7 +5901,7 @@ window.SCANNER_CONFIG = {
       "group": "growth",
       "holding": false,
       "is_etf": false,
-      "pe_band_low": 21.0,
+      "pe_band_low": 21,
       "pe_band_avg": 32.4,
       "base_price": 1780.34,
       "base_pe": 32.7,
@@ -5932,7 +5909,7 @@ window.SCANNER_CONFIG = {
       "fallback_peg": 1.58,
       "eps_fwd": 43.87,
       "target_multiple_raw": 112.86,
-      "target_pe_cap": 60.0,
+      "target_pe_cap": 60,
       "target_price": 2632.2
     },
     {
@@ -5951,7 +5928,7 @@ window.SCANNER_CONFIG = {
       "fallback_peg": 1.9,
       "eps_fwd": 8.13,
       "target_multiple_raw": 31.06,
-      "target_pe_cap": 60.0,
+      "target_pe_cap": 60,
       "target_price": 252.52
     },
     {
@@ -5967,7 +5944,7 @@ window.SCANNER_CONFIG = {
       "base_price": 54.18,
       "base_pe": 37.8,
       "note": "배당·리츠: 5년 평균 배당수익률 대비 현재 배당률 반영 (PEG·성장 목표가 제외)",
-      "div_yield_5y_avg": 5.0,
+      "div_yield_5y_avg": 5,
       "fallback_div_yield": 5.5,
       "target_price": null
     },
@@ -5984,8 +5961,8 @@ window.SCANNER_CONFIG = {
       "base_price": 88.05,
       "base_pe": 25.9,
       "note": "배당·리츠: 5년 평균 배당수익률 대비 현재 배당률 반영 (PEG·성장 목표가 제외)",
-      "div_yield_5y_avg": 3.0,
-      "fallback_div_yield": 3.0,
+      "div_yield_5y_avg": 3,
+      "fallback_div_yield": 3,
       "target_price": null
     },
     {
@@ -6023,7 +6000,7 @@ window.SCANNER_CONFIG = {
         "manual_mnav": 1.8,
         "btc_holdings": null,
         "diluted_shares_m": null,
-        "net_debt_usd_m": 0.0
+        "net_debt_usd_m": 0
       }
     },
     {
@@ -6037,12 +6014,12 @@ window.SCANNER_CONFIG = {
       "pe_band_low": 33.6,
       "pe_band_avg": 77.6,
       "base_price": 209.05,
-      "base_pe": 110.0,
+      "base_pe": 110,
       "note": "26/3분기 실적 기준 (목표배수 278x → 60x 캡 적용)",
       "fallback_peg": 1.85,
       "eps_fwd": 1.58,
       "target_multiple_raw": 277.78,
-      "target_pe_cap": 60.0,
+      "target_pe_cap": 60,
       "target_price": 94.8
     },
     {
@@ -6069,7 +6046,7 @@ window.SCANNER_CONFIG = {
       "holding": false,
       "is_etf": true,
       "pe_band_low": 15.7,
-      "pe_band_avg": 21.0,
+      "pe_band_avg": 21,
       "base_price": 778.57,
       "base_pe": 20.2,
       "note": "지수 ETF: RSI ≤ 30 공포 완화 · 적정주가는 시장 P/E + ETF P/E 밴드만 반영",
