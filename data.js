@@ -1,12 +1,12 @@
 window.SCANNER_HISTORY = {
   "config_meta": {
     "title": "동원님 매매 판독기",
-    "version": "v5",
+    "version": "v5.1",
     "baseline_date": "2026-10-11",
     "tracking_start_date": "2026-12-17",
     "pe_band_upper_multiplier": 1.2,
     "growth_target_pe_cap": 60.0,
-    "description": "P/E 밴드 상한(평균×1.2) 완화 + 종목 성격별 4그룹(성장·배당·ETF·코인) 맞춤 채점 적용"
+    "description": "P/E 밴드 상한(평균×1.2) + 4그룹 맞춤 채점 + 8개 매크로 완전 자동화 + 실패 경고 배너 & GitHub 원클릭 저장"
   },
   "snapshots": [
     {
@@ -4953,18 +4953,18 @@ window.SCANNER_HISTORY = {
     },
     {
       "date": "2026-12-26",
-      "updated_at": "2026-12-26 08:22 KST",
+      "updated_at": "2026-12-26 09:54 KST",
       "market": {
         "market_pe": 21.77,
         "market_pe_score": 4,
         "market_pe_source": "자동(SPY연동)",
-        "sma200_pct": 55.0,
+        "sma200_pct": 60.0,
         "sma200_score": 3,
-        "sma200_source": "수동/유지",
-        "sma50_pct": 52.0,
+        "sma200_source": "자동(S&P500계산)",
+        "sma50_pct": 54.9,
         "sma50_score": 3,
-        "sma50_source": "수동/유지",
-        "btc_price": 49896.51
+        "sma50_source": "자동(S&P500계산)",
+        "btc_price": 49903.8
       },
       "contrarian": {
         "bull_bear": {
@@ -4994,6 +4994,96 @@ window.SCANNER_HISTORY = {
         },
         "total": 3.8
       },
+      "health": {
+        "market_pe": {
+          "auto_ok": true,
+          "fail_streak": 0,
+          "last_auto_date": "2026-12-26",
+          "manual_date": null,
+          "value": 21.77,
+          "source": "자동(SPY연동)"
+        },
+        "sma200": {
+          "auto_ok": true,
+          "fail_streak": 0,
+          "last_auto_date": "2026-12-26",
+          "manual_date": null,
+          "value": 60.0,
+          "source": "자동(S&P500계산)"
+        },
+        "sma50": {
+          "auto_ok": true,
+          "fail_streak": 0,
+          "last_auto_date": "2026-12-26",
+          "manual_date": null,
+          "value": 54.9,
+          "source": "자동(S&P500계산)"
+        },
+        "vix": {
+          "auto_ok": true,
+          "fail_streak": 0,
+          "last_auto_date": "2026-12-26",
+          "manual_date": null,
+          "value": 14.82,
+          "source": "자동(Yahoo)"
+        },
+        "hy_spread": {
+          "auto_ok": false,
+          "fail_streak": 1,
+          "last_auto_date": null,
+          "manual_date": null,
+          "value": 3.91,
+          "source": "수동/유지"
+        },
+        "bull_bear": {
+          "auto_ok": true,
+          "fail_streak": 0,
+          "last_auto_date": "2026-12-26",
+          "manual_date": null,
+          "value": 8.3,
+          "source": "자동(AAII)"
+        },
+        "put_call": {
+          "auto_ok": true,
+          "fail_streak": 0,
+          "last_auto_date": "2026-12-26",
+          "manual_date": null,
+          "value": 0.44,
+          "source": "자동(CBOE)"
+        },
+        "margin_debt": {
+          "auto_ok": false,
+          "fail_streak": 1,
+          "last_auto_date": null,
+          "manual_date": null,
+          "value": 22.36,
+          "source": "수동/월간"
+        }
+      },
+      "alerts": [
+        {
+          "key": "hy_spread",
+          "label": "HY Spread",
+          "level": "warn",
+          "reason": "자동 수집 실패 · 수동 보정 필요",
+          "current_value": 3.91,
+          "fail_streak": 1,
+          "ref_name": "FRED HY Spread",
+          "ref_url": "https://fred.stlouisfed.org/series/BAMLH0A0HYM2",
+          "input_id": "mHy"
+        },
+        {
+          "key": "margin_debt",
+          "label": "Margin Debt (월간)",
+          "level": "warn",
+          "reason": "월간 자동 수집 실패 · 최신 발표값 확인 필요",
+          "current_value": 22.36,
+          "fail_streak": 1,
+          "ref_name": "FINRA 마진 통계",
+          "ref_url": "https://www.finra.org/rules-guidance/key-topics/margin-accounts/margin-statistics",
+          "input_id": "mMargin"
+        }
+      ],
       "items": [
         {
           "ticker": "NVDA",
@@ -5506,7 +5596,7 @@ window.SCANNER_HISTORY = {
           "div_source": null,
           "mnav": 1.8,
           "mnav_source": "수동/기준",
-          "btc_price": 49896.51,
+          "btc_price": 49903.8,
           "scores": {
             "sma50": 1,
             "sma200": 1,
@@ -5662,12 +5752,32 @@ window.SCANNER_HISTORY = {
 window.SCANNER_CONFIG = {
   "meta": {
     "title": "동원님 매매 판독기",
-    "version": "v5",
+    "version": "v5.1",
     "baseline_date": "2026-10-11",
     "tracking_start_date": "2026-12-17",
     "pe_band_upper_multiplier": 1.2,
     "growth_target_pe_cap": 60.0,
-    "description": "P/E 밴드 상한(평균×1.2) 완화 + 종목 성격별 4그룹(성장·배당·ETF·코인) 맞춤 채점 적용"
+    "description": "P/E 밴드 상한(평균×1.2) + 4그룹 맞춤 채점 + 8개 매크로 완전 자동화 + 실패 경고 배너 & GitHub 원클릭 저장"
+  },
+  "manual_meta": {
+    "github_owner": "ndw0505-hash",
+    "github_repo": "My-Stock-Scanner",
+    "github_branch": "main",
+    "stale_days": {
+      "daily": 7,
+      "monthly": 35
+    },
+    "updated_at": {
+      "market_pe": null,
+      "sma200": null,
+      "sma50": null,
+      "bull_bear": null,
+      "put_call": null,
+      "vix": null,
+      "margin_debt": null,
+      "hy_spread": null,
+      "mstr_mnav": null
+    }
   },
   "market_baseline": {
     "market_pe_base": 22.9,
