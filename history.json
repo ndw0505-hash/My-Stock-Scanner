@@ -5,7 +5,7 @@
     "baseline_date": "2026-10-11",
     "tracking_start_date": "2026-12-17",
     "pe_band_upper_multiplier": 1.2,
-    "growth_target_pe_cap": 60.0,
+    "growth_target_pe_cap": 60,
     "description": "HY Spread FRED API 완전 자동화 + Margin Debt YCharts 월간 관리 + 분기 말 실적(EPS·P/E) 알림 및 대시보드 일괄 원클릭 저장"
   },
   "snapshots": [
@@ -5729,7 +5729,7 @@
     },
     {
       "date": "2026-12-27",
-      "updated_at": "2026-12-27 21:29 KST",
+      "updated_at": "2026-12-27 21:44 KST",
       "market": {
         "market_pe": 21.77,
         "market_pe_score": 4,
@@ -5741,7 +5741,7 @@
         "sma50_score": 3,
         "sma50_source": "자동(S&P500계산)",
         "spy_price": 740.23,
-        "btc_price": 49716.55
+        "btc_price": null
       },
       "contrarian": {
         "bull_bear": {
@@ -5762,7 +5762,7 @@
         "margin_debt": {
           "value": 22.36,
           "score": 4,
-          "source": "수동/월간"
+          "source": "수동(12/27)"
         },
         "hy_spread": {
           "value": 3.55,
@@ -5784,7 +5784,7 @@
           "auto_ok": true,
           "fail_streak": 0,
           "last_auto_date": "2026-12-27",
-          "manual_date": null,
+          "manual_date": "2026-12-27",
           "value": 60.0,
           "source": "자동(S&P500계산)"
         },
@@ -5792,7 +5792,7 @@
           "auto_ok": true,
           "fail_streak": 0,
           "last_auto_date": "2026-12-27",
-          "manual_date": null,
+          "manual_date": "2026-12-27",
           "value": 54.9,
           "source": "자동(S&P500계산)"
         },
@@ -5800,7 +5800,7 @@
           "auto_ok": true,
           "fail_streak": 0,
           "last_auto_date": "2026-12-27",
-          "manual_date": null,
+          "manual_date": "2026-12-27",
           "value": 14.82,
           "source": "자동(Yahoo)"
         },
@@ -5808,7 +5808,7 @@
           "auto_ok": true,
           "fail_streak": 0,
           "last_auto_date": "2026-12-27",
-          "manual_date": null,
+          "manual_date": "2026-12-27",
           "value": 3.55,
           "source": "자동(FRED API)"
         },
@@ -5816,7 +5816,7 @@
           "auto_ok": true,
           "fail_streak": 0,
           "last_auto_date": "2026-12-27",
-          "manual_date": null,
+          "manual_date": "2026-12-27",
           "value": 8.3,
           "source": "자동(AAII)"
         },
@@ -5824,7 +5824,7 @@
           "auto_ok": true,
           "fail_streak": 0,
           "last_auto_date": "2026-12-27",
-          "manual_date": null,
+          "manual_date": "2026-12-27",
           "value": 0.44,
           "source": "자동(CBOE)"
         },
@@ -5833,11 +5833,11 @@
           "manual_only": true,
           "fail_streak": 0,
           "last_auto_date": null,
-          "manual_date": null,
-          "days_since_update": null,
+          "manual_date": "2026-12-27",
+          "days_since_update": 0,
           "cycle_days": 30,
           "value": 22.36,
-          "source": "수동/월간"
+          "source": "수동(12/27)"
         }
       },
       "quarterly_status": {
@@ -5850,19 +5850,7 @@
         "next_trigger_date": "2027-03-25",
         "trigger_day": 25
       },
-      "alerts": [
-        {
-          "key": "margin_debt",
-          "label": "Margin Debt (월간)",
-          "level": "warn",
-          "reason": "월간 최초 입력 필요 · YCharts 전년비(%) 확인 후 입력",
-          "current_value": 22.36,
-          "fail_streak": 0,
-          "ref_name": "YCharts 빚투 전년비 확인",
-          "ref_url": "https://ycharts.com/indicators/finra_margin_debt",
-          "input_id": "mMargin"
-        }
-      ],
+      "alerts": [],
       "items": [
         {
           "ticker": "NVDA",
@@ -6375,7 +6363,7 @@
           "div_source": null,
           "mnav": 1.8,
           "mnav_source": "수동/기준",
-          "btc_price": 49716.55,
+          "btc_price": null,
           "scores": {
             "sma50": 1,
             "sma200": 1,
