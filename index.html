@@ -218,6 +218,44 @@
     .save-status.ok   { background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.5); color: #a7f3d0; }
     .save-status.err  { background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.5); color: #fecaca; }
     .save-status a { color: #93c5fd; font-weight: 700; }
+
+    /* 분기 실적 일괄 수정 모달 */
+    .modal.modal-wide {
+      max-width: 980px;
+      width: 100%;
+    }
+    .q-controls {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; margin-top: 10px; padding: 10px 12px;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+      font-size: 12px;
+    }
+    .q-checks { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+    .q-checks label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--text); }
+    .q-group-title {
+      margin: 16px 0 8px; font-size: 13px; font-weight: 800; color: #cbd5e1;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .q-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+    .q-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .q-table th, .q-table td {
+      padding: 8px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap;
+    }
+    .q-table th { background: var(--surface-2); color: var(--muted); font-size: 11px; cursor: default; }
+    .q-table tbody tr { cursor: default; }
+    .q-table tbody tr:hover { background: rgba(59,130,246,0.05); }
+    .q-table input[type="number"] { width: 86px; padding: 5px 7px; font-size: 12px; text-align: right; }
+    .q-table .q-links { font-size: 10px; margin-top: 2px; }
+    .q-table .q-links a { color: #93c5fd; text-decoration: none; margin-right: 6px; }
+    .q-table .q-links a:hover { text-decoration: underline; }
+    .q-hint { font-size: 10px; color: var(--muted); display: block; margin-top: 2px; }
+    .q-band-col { display: none; }
+    .modal.show-bands .q-band-col { display: table-cell; }
+    .q-footer-bar {
+      margin-top: 14px; display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 10px;
+    }
+
     .footer-note { margin-top: 20px; font-size: 12px; color: var(--muted); text-align: center; }
   </style>
 </head>
@@ -231,6 +269,7 @@
       <div class="header-actions">
         <select id="dateSelect" title="기록 날짜 선택"></select>
         <button id="refreshBtn" title="최신 데이터 새로고침">🔄</button>
+        <button id="openQuarterlyBtn" title="매 분기 말 15개 종목 EPS·P/E 일괄 수정">📅 분기 실적</button>
         <button id="openManualBtn">⚙️ 지표 보정</button>
       </div>
     </header>
@@ -400,6 +439,140 @@
     </div>
   </div>
 
+  <!-- 분기 말 실적(EPS·P/E) 일괄 수정 & GitHub 원클릭 저장 모달 -->
+  <div class="modal-backdrop" id="quarterlyModal">
+    <div class="modal modal-wide" id="quarterlyModalCard">
+      <div class="section-head">
+        <div>
+          <h3 class="section-title">📅 분기 실적(EPS·P/E) 일괄 수정 & GitHub 저장</h3>
+          <div class="subtitle" id="qMetaInfo">분기 상태 불러오는 중...</div>
+        </div>
+        <button id="closeQuarterlyBtn">닫기</button>
+      </div>
+
+      <div class="q-controls">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <label for="qTargetQuarter" style="color:var(--muted);font-weight:600;">완료 처리 분기:</label>
+          <select id="qTargetQuarter"></select>
+        </div>
+        <div class="q-checks">
+          <label><input type="checkbox" id="qSyncPricesChk" checked /> P/E 수정 종목 기준 주가(현재가) 자동 동기화</label>
+          <label><input type="checkbox" id="qShowBandsChk" /> 5년 P/E 밴드(저점·평균) 칸 표시</label>
+        </div>
+      </div>
+
+      <div class="q-group-title">
+        <span>🌐 시장 기준 (S&amp;P 500)</span>
+        <a href="https://www.multpl.com/s-p-500-pe-ratio" target="_blank" rel="noopener" style="color:#93c5fd;font-size:11px;text-decoration:none;">Multpl S&amp;P P/E 확인 ↗</a>
+      </div>
+      <div class="q-table-wrap">
+        <table class="q-table">
+          <thead>
+            <tr>
+              <th>기준 항목</th>
+              <th>현재 SPY 종가</th>
+              <th>현재 시장 P/E</th>
+              <th>저장 기준 (참고)</th>
+            </tr>
+          </thead>
+          <tbody id="qMarketTbody"></tbody>
+        </table>
+      </div>
+
+      <div class="q-group-title">
+        <span>🚀 성장·빅테크 (9종목)</span>
+        <span style="font-size:11px;color:var(--muted);font-weight:500;">목표주가 = 선행 EPS × min(목표배수, 60x 캡) 자동 계산</span>
+      </div>
+      <div class="q-table-wrap">
+        <table class="q-table">
+          <thead>
+            <tr>
+              <th>종목 / 현재가</th>
+              <th>NTM P/E</th>
+              <th>선행 EPS($)</th>
+              <th>목표배수(x)</th>
+              <th>계산 목표가 (상승여력)</th>
+              <th class="q-band-col">5년 P/E 저점</th>
+              <th class="q-band-col">5년 P/E 평균</th>
+            </tr>
+          </thead>
+          <tbody id="qGrowthTbody"></tbody>
+        </table>
+      </div>
+
+      <div class="q-group-title">
+        <span>💰 배당·리츠 (3종목)</span>
+        <span style="font-size:11px;color:var(--muted);font-weight:500;">현재 배당수익률은 매일 Yahoo 자동 수집</span>
+      </div>
+      <div class="q-table-wrap">
+        <table class="q-table">
+          <thead>
+            <tr>
+              <th>종목 / 현재가</th>
+              <th>NTM P/E</th>
+              <th>5년 평균 배당률(%)</th>
+              <th class="q-band-col">5년 P/E 저점</th>
+              <th class="q-band-col">5년 P/E 평균</th>
+            </tr>
+          </thead>
+          <tbody id="qDividendTbody"></tbody>
+        </table>
+      </div>
+
+      <div class="q-group-title">
+        <span>📊 지수 ETF (2종목)</span>
+        <span style="font-size:11px;color:var(--muted);font-weight:500;">시장 P/E + ETF P/E 밴드 반영</span>
+      </div>
+      <div class="q-table-wrap">
+        <table class="q-table">
+          <thead>
+            <tr>
+              <th>종목 / 현재가</th>
+              <th>NTM P/E</th>
+              <th class="q-band-col">5년 P/E 저점</th>
+              <th class="q-band-col">5년 P/E 평균</th>
+            </tr>
+          </thead>
+          <tbody id="qEtfTbody"></tbody>
+        </table>
+      </div>
+
+      <div class="q-group-title">
+        <span>₿ 코인주 (MSTR)</span>
+        <span style="font-size:11px;color:var(--muted);font-weight:500;">보유 BTC·희석주식수 입력 시 매일 BTC 연동 자동 계산</span>
+      </div>
+      <div class="q-table-wrap">
+        <table class="q-table">
+          <thead>
+            <tr>
+              <th>종목 / 현재가</th>
+              <th>수동 mNAV(x)</th>
+              <th>보유 BTC (선택)</th>
+              <th>희석주식수 M (선택)</th>
+              <th>순부채 $M (선택)</th>
+              <th>적용 방식</th>
+            </tr>
+          </thead>
+          <tbody id="qCryptoTbody"></tbody>
+        </table>
+      </div>
+
+      <div class="save-status" id="qSaveStatus"></div>
+
+      <div class="q-footer-bar">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="badge b-src" id="qGhTokenBadge">⚪ 토큰 확인 중</span>
+          <button id="qJumpTokenBtn" style="padding:4px 9px;font-size:11px;">🔑 토큰 설정 열기</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="qDownloadConfigBtn">💾 파일 다운로드</button>
+          <button class="primary" id="qPushGithubBtn">🚀 GitHub에 일괄 저장 &amp; 자동 갱신</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
   <script>
     window.__initScannerApp = function () {
       const historyData = window.SCANNER_HISTORY || { snapshots: [] };
@@ -502,40 +675,56 @@
       function renderAlertBanner(snap) {
         const banner = document.getElementById("alertBanner");
         const alerts = (snap && snap.alerts) || [];
+        const qBtn = document.getElementById("openQuarterlyBtn");
+        const qDue = !!(snap && snap.quarterly_status && snap.quarterly_status.due);
+        if (qBtn) {
+          qBtn.className = qDue ? "warn-btn" : "";
+          qBtn.textContent = qDue ? "🔔 분기 실적" : "📅 분기 실적";
+        }
         if (alerts.length === 0) {
           banner.style.display = "none";
           banner.innerHTML = "";
           return;
         }
         const hasError = alerts.some(a => a.level === "error");
+        const onlyQuarterly = alerts.every(a => a.action_type === "quarterly");
         banner.className = "alert-banner" + (hasError ? " is-error" : "");
         banner.style.display = "block";
         banner.innerHTML = `
           <div class="alert-top">
             <div class="alert-title">
-              🔔 수동 확인 필요 (${alerts.length}개 지표) — 자동 수집이 막혔거나 월간 갱신 시점입니다
+              🔔 수동 확인 필요 (${alerts.length}건) — ${onlyQuarterly ? "분기 말 실적(EPS·P/E) 정기 업데이트 시점입니다" : "월간·분기 갱신 또는 수집 실패 항목이 있습니다"}
             </div>
-            <button class="warn-btn" id="bannerFixBtn">✏️ 바로 수정 · GitHub 저장</button>
+            <button class="warn-btn" id="bannerFixBtn">${onlyQuarterly ? "📅 분기 실적 일괄 수정" : "✏️ 바로 수정 · GitHub 저장"}</button>
           </div>
           <ul class="alert-list">
-            ${alerts.map(a => `
+            ${alerts.map(a => {
+              const isQ = a.action_type === "quarterly";
+              return `
               <li class="alert-item">
                 <div>
-                  <span class="badge ${a.level === 'error' ? 'b-mad' : 'b-heat'}" style="margin-right:6px;">${a.level === 'error' ? '실패' : '확인'}</span>
+                  <span class="badge ${a.level === 'error' ? 'b-mad' : 'b-heat'}" style="margin-right:6px;">${a.level === 'error' ? '실패' : (isQ ? '분기' : '확인')}</span>
                   <b>${a.label}</b>
-                  <span style="color:var(--muted);margin-left:6px;">${a.reason} (현재값: ${a.current_value})</span>
+                  <span style="color:var(--muted);margin-left:6px;">${a.reason} (${a.current_value})</span>
                 </div>
                 <div style="display:flex;gap:10px;align-items:center;">
                   ${a.ref_url ? `<a href="${a.ref_url}" target="_blank" rel="noopener">🔗 ${a.ref_name || '출처 확인'} ↗</a>` : ""}
-                  <button data-focus-input="${a.input_id || ''}" class="quick-fix-btn" style="padding:4px 8px;font-size:11px;">입력</button>
+                  <button data-action="${isQ ? 'quarterly' : 'manual'}" data-focus-input="${a.input_id || ''}" class="quick-fix-btn" style="padding:4px 8px;font-size:11px;">${isQ ? '일괄 입력' : '입력'}</button>
                 </div>
               </li>
-            `).join("")}
+            `;
+            }).join("")}
           </ul>
         `;
-        document.getElementById("bannerFixBtn").addEventListener("click", () => openManualModal(alerts[0].input_id));
+        document.getElementById("bannerFixBtn").addEventListener("click", () => {
+          if (alerts[0].action_type === "quarterly") openQuarterlyModal();
+          else openManualModal(alerts[0].input_id);
+        });
         banner.querySelectorAll(".quick-fix-btn").forEach(btn => {
-          btn.addEventListener("click", () => openManualModal(btn.getAttribute("data-focus-input")));
+          btn.addEventListener("click", () => {
+            if (btn.getAttribute("data-action") === "quarterly") openQuarterlyModal();
+            else openManualModal(btn.getAttribute("data-focus-input"));
+          });
         });
       }
 
@@ -1306,6 +1495,434 @@
           }
         } catch (err) {
           setStatus("err", `❌ ${err.message || err}`);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+
+      // ==========================================================
+      // 분기 실적(EPS·P/E) 일괄 수정 모달 & GitHub 원클릭 저장
+      // ==========================================================
+      const qModal = document.getElementById("quarterlyModal");
+      const qModalCard = document.getElementById("quarterlyModalCard");
+      const qStatusBox = document.getElementById("qSaveStatus");
+
+      function setQStatus(type, htmlMsg) {
+        qStatusBox.className = "save-status " + type;
+        qStatusBox.innerHTML = htmlMsg;
+        qStatusBox.style.display = "block";
+      }
+
+      function syncQTokenBadge() {
+        const gh = getGhSettings();
+        const badge = document.getElementById("qGhTokenBadge");
+        if (gh.token) {
+          badge.textContent = "🟢 GitHub 토큰 연결됨 (" + gh.repo + ")";
+          badge.className = "badge b-fear";
+        } else {
+          badge.textContent = "⚪ 토큰 미연결 (먼저 토큰을 저장하세요)";
+          badge.className = "badge b-src-warn";
+        }
+      }
+
+      function buildQuarterOptions(snap) {
+        const sel = document.getElementById("qTargetQuarter");
+        const qs = (snap && snap.quarterly_status) || {};
+        const today = todayKstStr();
+        const curY = parseInt(today.slice(0, 4), 10);
+        const curM = parseInt(today.slice(5, 7), 10);
+        const opts = [];
+        for (let y = curY - 1; y <= curY + 1; y++) {
+          for (let q = 1; q <= 4; q++) {
+            const mon = q * 3;
+            opts.push({ val: `${y}-Q${q}`, label: `${y}-Q${q} (${String(y).slice(2)}년 ${mon}월 정기)` });
+          }
+        }
+        let defQ = qs.last_completed_quarter || "2026-Q4";
+        if (qs.due && qs.latest_due_quarter) {
+          defQ = qs.latest_due_quarter;
+        } else if (curM === 3 || curM === 6 || curM === 9 || curM === 12) {
+          defQ = `${curY}-Q${curM / 3}`;
+        }
+        sel.innerHTML = opts.map(o => `<option value="${o.val}" ${o.val === defQ ? "selected" : ""}>${o.label}</option>`).join("");
+      }
+
+      function updateGrowthPreviewRow(tkr, curPrice, capVal) {
+        const epsEl = document.getElementById("q_eps_" + tkr);
+        const multEl = document.getElementById("q_mult_" + tkr);
+        const outEl = document.getElementById("q_tgt_" + tkr);
+        if (!epsEl || !multEl || !outEl) return;
+        const eps = parseFloat(epsEl.value);
+        const rawMult = parseFloat(multEl.value);
+        if (!Number.isFinite(eps) || !Number.isFinite(rawMult) || eps <= 0 || rawMult <= 0) {
+          outEl.innerHTML = `<span style="color:var(--muted)">-</span>`;
+          return;
+        }
+        const applied = Math.min(rawMult, capVal);
+        const capped = rawMult > capVal;
+        const tgt = +(eps * applied).toFixed(2);
+        const up = curPrice > 0 ? +(((tgt - curPrice) / curPrice) * 100).toFixed(1) : 0;
+        const upCls = up >= 0 ? "pos" : "neg";
+        outEl.innerHTML = `<b>$${tgt.toLocaleString()}</b> <span class="${upCls}">(${up >= 0 ? "+" : ""}${up}%)</span>` +
+          (capped ? `<span class="q-hint">${capVal}x 캡 적용</span>` : "");
+      }
+
+      function updateMstrPreviewRow(curPrice, btcPrice) {
+        const mnavEl = document.getElementById("q_mstr_mnav");
+        const btcEl = document.getElementById("q_mstr_btc");
+        const shEl = document.getElementById("q_mstr_shares");
+        const debtEl = document.getElementById("q_mstr_debt");
+        const outEl = document.getElementById("q_mstr_preview");
+        if (!outEl) return;
+        const bh = parseFloat(btcEl.value);
+        const sh = parseFloat(shEl.value);
+        const nd = parseFloat(debtEl.value) || 0;
+        if (Number.isFinite(bh) && bh > 0 && Number.isFinite(sh) && sh > 0 && btcPrice > 0 && curPrice > 0) {
+          const evM = Math.max(curPrice * sh + nd, 0);
+          const navM = (bh * btcPrice) / 1000000;
+          const calc = navM > 0 ? (evM / navM).toFixed(2) : "-";
+          outEl.innerHTML = `<span class="badge b-fear">자동(BTC연동)</span><span class="q-hint">예상 ${calc}x (BTC $${Number(btcPrice).toLocaleString()})</span>`;
+        } else {
+          const mv = parseFloat(mnavEl.value) || 1.8;
+          outEl.innerHTML = `<span class="badge b-src">수동 기준</span><span class="q-hint">${mv.toFixed(2)}x 적용</span>`;
+        }
+      }
+
+      function openQuarterlyModal() {
+        qStatusBox.style.display = "none";
+        if (!configData) return;
+        const snap = snapshots[currentIdx];
+        const itemMap = {};
+        if (snap && snap.items) snap.items.forEach(it => { itemMap[it.ticker] = it; });
+
+        const qs = (snap && snap.quarterly_status) || {};
+        const qMeta = (configData.manual_meta && configData.manual_meta.quarterly_earnings) || {};
+        const lastComp = qs.last_completed_quarter || qMeta.last_completed_quarter || "2026-Q4";
+        const lastUpd = qs.last_updated_date || qMeta.last_updated_date || "-";
+        const nextQ = qs.next_quarter || "2027-Q1";
+        const nextTrig = qs.next_trigger_date || "2027-03-25";
+        document.getElementById("qMetaInfo").textContent =
+          `직전 완료: ${lastComp} (${lastUpd}) · 다음 정기 알림: ${nextQ} (${nextTrig})`;
+
+        buildQuarterOptions(snap);
+        syncQTokenBadge();
+
+        const spyItem = itemMap["SPY"];
+        const spyCur = (snap && snap.market && snap.market.spy_price) || (spyItem ? spyItem.price : configData.market_baseline.spy_base_price);
+        const curMktPe = (snap && snap.market) ? snap.market.market_pe : configData.market_baseline.market_pe_base;
+        document.getElementById("qMarketTbody").innerHTML = `
+          <tr>
+            <td><b>S&amp;P 500 시장 P/E</b></td>
+            <td>$${Number(spyCur).toLocaleString()}</td>
+            <td><input type="number" step="0.01" id="q_market_pe" value="${curMktPe}" data-orig="${curMktPe}" /></td>
+            <td><span class="q-hint">저장값 ${configData.market_baseline.market_pe_base}x @ SPY $${configData.market_baseline.spy_base_price}</span></td>
+          </tr>
+        `;
+
+        const defaultCap = Number((configData.meta && configData.meta.growth_target_pe_cap) || 60.0);
+        const growthRows = [];
+        const divRows = [];
+        const etfRows = [];
+        const cryptoRows = [];
+
+        (configData.stocks || []).forEach(s => {
+          const tkr = s.ticker;
+          const grp = s.group || (s.is_etf ? "etf" : "growth");
+          const it = itemMap[tkr];
+          const curPrice = it ? it.price : s.base_price;
+          const curPe = it ? it.cur_pe : s.base_pe;
+          const linksHtml = `<div class="q-links">
+            <a href="https://app.koyfin.com/charts/g/${encodeURIComponent(tkr)}" target="_blank" rel="noopener">Koyfin ↗</a>
+            <a href="https://finance.yahoo.com/quote/${encodeURIComponent(tkr)}/analysis/" target="_blank" rel="noopener">Yahoo ↗</a>
+          </div>`;
+
+          if (grp === "growth") {
+            const cap = Number(s.target_pe_cap || defaultCap);
+            growthRows.push(`
+              <tr data-ticker="${tkr}" data-group="growth" data-cur-price="${curPrice}" data-cap="${cap}">
+                <td>
+                  <b>${tkr}</b> <span style="color:var(--muted)">${s.name}</span>
+                  <span class="q-hint">현재가 $${Number(curPrice).toLocaleString()}</span>
+                  ${linksHtml}
+                </td>
+                <td>
+                  <input type="number" step="0.1" id="q_pe_${tkr}" value="${curPe}" data-orig="${curPe}" />
+                  <span class="q-hint">기존 ${s.base_pe}x @ $${s.base_price}</span>
+                </td>
+                <td><input type="number" step="0.01" id="q_eps_${tkr}" value="${s.eps_fwd ?? ''}" /></td>
+                <td><input type="number" step="0.1" id="q_mult_${tkr}" value="${s.target_multiple_raw ?? ''}" /></td>
+                <td id="q_tgt_${tkr}">-</td>
+                <td class="q-band-col"><input type="number" step="0.1" id="q_pelow_${tkr}" value="${s.pe_band_low}" /></td>
+                <td class="q-band-col"><input type="number" step="0.1" id="q_peavg_${tkr}" value="${s.pe_band_avg}" /></td>
+              </tr>
+            `);
+          } else if (grp === "dividend") {
+            divRows.push(`
+              <tr data-ticker="${tkr}" data-group="dividend" data-cur-price="${curPrice}">
+                <td>
+                  <b>${tkr}</b> <span style="color:var(--muted)">${s.name}</span>
+                  <span class="q-hint">현재가 $${Number(curPrice).toLocaleString()}</span>
+                  ${linksHtml}
+                </td>
+                <td>
+                  <input type="number" step="0.1" id="q_pe_${tkr}" value="${curPe}" data-orig="${curPe}" />
+                  <span class="q-hint">기존 ${s.base_pe}x @ $${s.base_price}</span>
+                </td>
+                <td>
+                  <input type="number" step="0.05" id="q_div5y_${tkr}" value="${s.div_yield_5y_avg ?? ''}" />
+                  <span class="q-hint">현재 배당률 ${it && it.div_yield != null ? it.div_yield + '%' : '자동'}</span>
+                </td>
+                <td class="q-band-col"><input type="number" step="0.1" id="q_pelow_${tkr}" value="${s.pe_band_low}" /></td>
+                <td class="q-band-col"><input type="number" step="0.1" id="q_peavg_${tkr}" value="${s.pe_band_avg}" /></td>
+              </tr>
+            `);
+          } else if (grp === "etf") {
+            etfRows.push(`
+              <tr data-ticker="${tkr}" data-group="etf" data-cur-price="${curPrice}">
+                <td>
+                  <b>${tkr}</b> <span style="color:var(--muted)">${s.sector}</span>
+                  <span class="q-hint">현재가 $${Number(curPrice).toLocaleString()}</span>
+                  ${linksHtml}
+                </td>
+                <td>
+                  <input type="number" step="0.1" id="q_pe_${tkr}" value="${curPe}" data-orig="${curPe}" />
+                  <span class="q-hint">기존 ${s.base_pe}x @ $${s.base_price}</span>
+                </td>
+                <td class="q-band-col"><input type="number" step="0.1" id="q_pelow_${tkr}" value="${s.pe_band_low}" /></td>
+                <td class="q-band-col"><input type="number" step="0.1" id="q_peavg_${tkr}" value="${s.pe_band_avg}" /></td>
+              </tr>
+            `);
+          } else if (grp === "crypto") {
+            const mc = s.mnav_config || {};
+            const btcP = (snap && snap.market && snap.market.btc_price) || (it ? it.btc_price : 0) || 0;
+            cryptoRows.push(`
+              <tr data-ticker="${tkr}" data-group="crypto" data-cur-price="${curPrice}" data-btc-price="${btcP}">
+                <td>
+                  <b>${tkr}</b> <span style="color:var(--muted)">${s.name}</span>
+                  <span class="q-hint">현재가 $${Number(curPrice).toLocaleString()}</span>
+                </td>
+                <td><input type="number" step="0.05" id="q_mstr_mnav" value="${mc.manual_mnav ?? 1.8}" /></td>
+                <td><input type="number" step="1" id="q_mstr_btc" placeholder="미입력 시 수동" value="${mc.btc_holdings ?? ''}" /></td>
+                <td><input type="number" step="0.1" id="q_mstr_shares" placeholder="백만주 단위" value="${mc.diluted_shares_m ?? ''}" /></td>
+                <td><input type="number" step="1" id="q_mstr_debt" value="${mc.net_debt_usd_m ?? 0}" /></td>
+                <td id="q_mstr_preview">-</td>
+              </tr>
+            `);
+          }
+        });
+
+        document.getElementById("qGrowthTbody").innerHTML = growthRows.join("");
+        document.getElementById("qDividendTbody").innerHTML = divRows.join("");
+        document.getElementById("qEtfTbody").innerHTML = etfRows.join("");
+        document.getElementById("qCryptoTbody").innerHTML = cryptoRows.join("");
+
+        document.querySelectorAll("#qGrowthTbody tr").forEach(tr => {
+          const tkr = tr.getAttribute("data-ticker");
+          const curP = parseFloat(tr.getAttribute("data-cur-price")) || 0;
+          const cap = parseFloat(tr.getAttribute("data-cap")) || defaultCap;
+          updateGrowthPreviewRow(tkr, curP, cap);
+          const epsEl = document.getElementById("q_eps_" + tkr);
+          const multEl = document.getElementById("q_mult_" + tkr);
+          if (epsEl) epsEl.addEventListener("input", () => updateGrowthPreviewRow(tkr, curP, cap));
+          if (multEl) multEl.addEventListener("input", () => updateGrowthPreviewRow(tkr, curP, cap));
+        });
+
+        const cryptoTr = document.querySelector("#qCryptoTbody tr");
+        if (cryptoTr) {
+          const curP = parseFloat(cryptoTr.getAttribute("data-cur-price")) || 0;
+          const btcP = parseFloat(cryptoTr.getAttribute("data-btc-price")) || 0;
+          updateMstrPreviewRow(curP, btcP);
+          ["q_mstr_mnav", "q_mstr_btc", "q_mstr_shares", "q_mstr_debt"].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.addEventListener("input", () => updateMstrPreviewRow(curP, btcP));
+          });
+        }
+
+        qModal.style.display = "flex";
+      }
+
+      function applyQuarterlyFormToConfig(baseCfg) {
+        const nextCfg = JSON.parse(JSON.stringify(baseCfg));
+        const snap = snapshots[currentIdx];
+        const itemMap = {};
+        if (snap && snap.items) snap.items.forEach(it => { itemMap[it.ticker] = it; });
+
+        const syncPrices = document.getElementById("qSyncPricesChk").checked;
+        const targetQ = document.getElementById("qTargetQuarter").value || "2027-Q1";
+        const today = todayKstStr();
+
+        if (!nextCfg.manual_meta) nextCfg.manual_meta = {};
+        if (!nextCfg.manual_meta.updated_at) nextCfg.manual_meta.updated_at = {};
+        const prevQ = nextCfg.manual_meta.quarterly_earnings || {};
+        nextCfg.manual_meta.quarterly_earnings = {
+          trigger_day: Number(prevQ.trigger_day || 25),
+          last_completed_quarter: targetQ,
+          last_updated_date: today
+        };
+
+        const mktPeEl = document.getElementById("q_market_pe");
+        if (mktPeEl) {
+          const newMktPe = parseFloat(mktPeEl.value);
+          const origMktPe = parseFloat(mktPeEl.getAttribute("data-orig"));
+          if (Number.isFinite(newMktPe) && newMktPe > 0 && Math.abs(newMktPe - origMktPe) > 0.005) {
+            nextCfg.market_baseline.market_pe_base = +newMktPe.toFixed(2);
+            const spyItem = itemMap["SPY"];
+            const spyCur = (snap && snap.market && snap.market.spy_price) || (spyItem ? spyItem.price : null);
+            if (syncPrices && spyCur && spyCur > 0) {
+              nextCfg.market_baseline.spy_base_price = +Number(spyCur).toFixed(2);
+            }
+            nextCfg.manual_meta.updated_at.market_pe = today;
+          }
+        }
+
+        const defaultCap = Number((nextCfg.meta && nextCfg.meta.growth_target_pe_cap) || 60.0);
+        (nextCfg.stocks || []).forEach(s => {
+          const tkr = s.ticker;
+          const grp = s.group || (s.is_etf ? "etf" : "growth");
+          const it = itemMap[tkr];
+          const curPrice = it ? it.price : s.base_price;
+
+          if (grp === "growth" || grp === "dividend" || grp === "etf") {
+            const peEl = document.getElementById("q_pe_" + tkr);
+            if (peEl) {
+              const newPe = parseFloat(peEl.value);
+              const origPe = parseFloat(peEl.getAttribute("data-orig"));
+              if (Number.isFinite(newPe) && newPe > 0 && Math.abs(newPe - origPe) > 0.005) {
+                s.base_pe = +newPe.toFixed(2);
+                if (syncPrices && curPrice && curPrice > 0) {
+                  s.base_price = +Number(curPrice).toFixed(2);
+                }
+              }
+            }
+            const lowEl = document.getElementById("q_pelow_" + tkr);
+            const avgEl = document.getElementById("q_peavg_" + tkr);
+            if (lowEl && Number.isFinite(parseFloat(lowEl.value)) && parseFloat(lowEl.value) > 0) {
+              s.pe_band_low = +parseFloat(lowEl.value).toFixed(2);
+            }
+            if (avgEl && Number.isFinite(parseFloat(avgEl.value)) && parseFloat(avgEl.value) > 0) {
+              s.pe_band_avg = +parseFloat(avgEl.value).toFixed(2);
+            }
+          }
+
+          if (grp === "growth") {
+            const epsEl = document.getElementById("q_eps_" + tkr);
+            const multEl = document.getElementById("q_mult_" + tkr);
+            const epsVal = epsEl ? parseFloat(epsEl.value) : NaN;
+            const multVal = multEl ? parseFloat(multEl.value) : NaN;
+            if (Number.isFinite(epsVal) && epsVal > 0) s.eps_fwd = +epsVal.toFixed(2);
+            if (Number.isFinite(multVal) && multVal > 0) s.target_multiple_raw = +multVal.toFixed(2);
+            if (s.eps_fwd > 0 && s.target_multiple_raw > 0) {
+              const cap = Number(s.target_pe_cap || defaultCap);
+              s.target_price = +(s.eps_fwd * Math.min(s.target_multiple_raw, cap)).toFixed(2);
+            }
+          } else if (grp === "dividend") {
+            const d5El = document.getElementById("q_div5y_" + tkr);
+            if (d5El && Number.isFinite(parseFloat(d5El.value)) && parseFloat(d5El.value) > 0) {
+              s.div_yield_5y_avg = +parseFloat(d5El.value).toFixed(2);
+            }
+          } else if (grp === "crypto") {
+            if (!s.mnav_config) s.mnav_config = {};
+            const mnavV = parseFloat(document.getElementById("q_mstr_mnav").value);
+            const btcRaw = document.getElementById("q_mstr_btc").value.trim();
+            const shRaw = document.getElementById("q_mstr_shares").value.trim();
+            const debtRaw = document.getElementById("q_mstr_debt").value.trim();
+            if (Number.isFinite(mnavV) && mnavV > 0) s.mnav_config.manual_mnav = +mnavV.toFixed(2);
+            s.mnav_config.btc_holdings = (btcRaw !== "" && Number.isFinite(parseFloat(btcRaw)) && parseFloat(btcRaw) > 0) ? parseFloat(btcRaw) : null;
+            s.mnav_config.diluted_shares_m = (shRaw !== "" && Number.isFinite(parseFloat(shRaw)) && parseFloat(shRaw) > 0) ? parseFloat(shRaw) : null;
+            s.mnav_config.net_debt_usd_m = (debtRaw !== "" && Number.isFinite(parseFloat(debtRaw))) ? parseFloat(debtRaw) : 0.0;
+            nextCfg.manual_meta.updated_at.mstr_mnav = today;
+          }
+        });
+
+        return nextCfg;
+      }
+
+      document.getElementById("openQuarterlyBtn").addEventListener("click", () => openQuarterlyModal());
+      document.getElementById("closeQuarterlyBtn").addEventListener("click", () => { qModal.style.display = "none"; });
+      document.getElementById("qShowBandsChk").addEventListener("change", (e) => {
+        qModalCard.classList.toggle("show-bands", e.target.checked);
+      });
+      document.getElementById("qJumpTokenBtn").addEventListener("click", () => {
+        qModal.style.display = "none";
+        openManualModal(null);
+        ghBox.open = true;
+      });
+      document.getElementById("qDownloadConfigBtn").addEventListener("click", () => {
+        if (!configData) return;
+        const nextCfg = applyQuarterlyFormToConfig(configData);
+        const blob = new Blob([JSON.stringify(nextCfg, null, 2)], { type: "application/json;charset=utf-8" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "config.json";
+        a.click();
+      });
+
+      document.getElementById("qPushGithubBtn").addEventListener("click", async () => {
+        const gh = getGhSettings();
+        if (!gh.token) {
+          setQStatus("err", "GitHub 토큰이 아직 연결되지 않았습니다. 왼쪽 <b>🔑 토큰 설정 열기</b>를 눌러 발급받은 토큰을 1회 저장해 주세요.");
+          return;
+        }
+        const btn = document.getElementById("qPushGithubBtn");
+        btn.disabled = true;
+        setQStatus("info", "⏳ GitHub에서 최신 <code>config.json</code>을 불러오는 중...");
+
+        try {
+          const apiBase = `https://api.github.com/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/contents/config.json`;
+          const reqHeaders = {
+            "Authorization": "Bearer " + gh.token,
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28"
+          };
+
+          const getRes = await fetch(`${apiBase}?ref=${encodeURIComponent(gh.branch)}`, {
+            method: "GET",
+            headers: reqHeaders,
+            cache: "no-store"
+          });
+          if (!getRes.ok) {
+            const errTxt = await getRes.text();
+            if (getRes.status === 401) throw new Error("토큰 인증 실패 (401) — 토큰이 만료되었거나 오타가 있습니다.");
+            if (getRes.status === 404) throw new Error("저장소 또는 config.json을 찾지 못했습니다 (404).");
+            throw new Error(`조회 실패 (${getRes.status}): ${errTxt.slice(0, 140)}`);
+          }
+          const fileMeta = await getRes.json();
+          const remoteCfg = JSON.parse(base64ToUtf8(fileMeta.content));
+          const updatedCfg = applyQuarterlyFormToConfig(remoteCfg);
+          const qTag = updatedCfg.manual_meta.quarterly_earnings.last_completed_quarter;
+
+          setQStatus("info", `⏳ ${qTag} 분기 실적 일괄 저장 및 자동 재계산을 요청하는 중...`);
+
+          const putRes = await fetch(apiBase, {
+            method: "PUT",
+            headers: Object.assign({ "Content-Type": "application/json" }, reqHeaders),
+            body: JSON.stringify({
+              message: `chore: update quarterly earnings (${qTag}) via dashboard`,
+              content: utf8ToBase64(JSON.stringify(updatedCfg, null, 2) + "\n"),
+              sha: fileMeta.sha,
+              branch: gh.branch
+            })
+          });
+          if (!putRes.ok) {
+            const errTxt = await putRes.text();
+            if (putRes.status === 403) throw new Error("쓰기 권한 거부 (403) — Fine-grained 토큰 Contents 권한을 확인하세요.");
+            if (putRes.status === 409) throw new Error("저장소 버전 충돌 (409) — 10초 뒤 다시 눌러주세요.");
+            throw new Error(`저장 실패 (${putRes.status}): ${errTxt.slice(0, 140)}`);
+          }
+
+          const actionsUrl = `https://github.com/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/actions`;
+          setQStatus(
+            "ok",
+            `✅ <b>${qTag} 분기 실적 일괄 저장 완료!</b><br>` +
+            `GitHub Actions가 15개 종목 점수를 자동 재계산해 약 <b>2분 뒤</b> 대시보드에 배포됩니다.<br>` +
+            `<a href="${actionsUrl}" target="_blank" rel="noopener">Actions 진행 상황 보기 ↗</a> · ` +
+            `<a href="#" id="qReloadAfterSaveLink">대시보드 새로고침 ↻</a>`
+          );
+          const rl = document.getElementById("qReloadAfterSaveLink");
+          if (rl) rl.addEventListener("click", (e) => { e.preventDefault(); window.location.reload(); });
+        } catch (err) {
+          setQStatus("err", `❌ ${err.message || err}`);
         } finally {
           btn.disabled = false;
         }

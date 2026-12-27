@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-동원님 매매 판독기 자동 수집 & 채점 엔진 v5.2 (로컬 PC / GitHub Actions 공용)
+동원님 매매 판독기 자동 수집 & 채점 엔진 v5.3 (로컬 PC / GitHub Actions 공용)
 - 시장 비중 구조: 기존 유지 (차트·적정주가·역발상 1/3씩, 차트 내 시장이평 2개, 적정주가 내 시장 P/E 1개)
 - P/E 밴드 상한 완화: 5년 저점 ~ (5년 평균 × 1.2)
 - 종목 성격별 4그룹 맞춤 판독:
@@ -909,12 +909,69 @@ def resolve_metric(
     return final_val, final_src, entry, alert
 
 
+
+# ==========================================================
+# 분기 말 실적 일괄 보정 알림 판정 (매년 3·6·9·12월 trigger_day 이후)
+# ==========================================================
+def compute_quarterly_status(today_str, q_cfg):
+    q_cfg = q_cfg or {}
+    trigger_day = int(q_cfg.get("trigger_day") or 25)
+    last_completed = str(q_cfg.get("last_completed_quarter") or "2026-Q4").strip()
+    last_updated = q_cfg.get("last_updated_date")
+
+    try:
+        today_dt = datetime.date.fromisoformat(str(today_str)[:10])
+    except Exception:
+        today_dt = datetime.date.today()
+
+    # 분기 말 알림 일정 생성 (전년 ~ 내년)
+    schedule = []
+    for y in (today_dt.year - 1, today_dt.year, today_dt.year + 1):
+        for q_idx, mon in ((1, 3), (2, 6), (3, 9), (4, 12)):
+            trig = datetime.date(y, mon, min(trigger_day, 28))
+            schedule.append((trig, f"{y}-Q{q_idx}", y, q_idx, mon))
+    schedule.sort(key=lambda x: x[0])
+
+    past_or_today = [item for item in schedule if item[0] <= today_dt]
+    future = [item for item in schedule if item[0] > today_dt]
+
+    latest_trig, latest_q, latest_y, latest_qi, latest_m = past_or_today[-1]
+    next_trig, next_q, next_y, next_qi, next_m = future[0]
+
+    is_due = last_completed < latest_q
+    status = {
+        "due": is_due,
+        "latest_due_quarter": latest_q,
+        "latest_trigger_date": latest_trig.isoformat(),
+        "last_completed_quarter": last_completed,
+        "last_updated_date": last_updated,
+        "next_quarter": next_q,
+        "next_trigger_date": next_trig.isoformat(),
+        "trigger_day": trigger_day,
+    }
+
+    alert = None
+    if is_due:
+        alert = {
+            "key": "quarterly_earnings",
+            "action_type": "quarterly",
+            "label": f"분기 실적 일괄 보정 ({latest_y}년 {latest_qi}분기)",
+            "level": "warn",
+            "reason": f"{latest_m}월 분기 말 정기 업데이트 시점 · 15개 종목 NTM P/E·선행 EPS 일괄 확인 후 저장",
+            "current_value": f"직전 완료: {last_completed}",
+            "fail_streak": 0,
+            "ref_name": "Koyfin 확인",
+            "ref_url": "https://app.koyfin.com/",
+            "input_id": "",
+        }
+    return status, alert
+
 # ==========================================================
 # 메인 실행 로직
 # ==========================================================
 def run_update():
     print("==============================================")
-    print("  동원님 매매 판독기 자동 수집 시작 (v5.2)")
+    print("  동원님 매매 판독기 자동 수집 시작 (v5.3)")
     print("==============================================")
 
     with open(CONFIG_PATH, "r", encoding="utf-8") as f:
@@ -973,11 +1030,14 @@ def run_update():
     alerts = []
 
     spy_series = get_close_series("SPY")
+    spy_price_cur = None
     if not spy_series.empty:
         spy_cur = float(spy_series.iloc[-1])
+        spy_price_cur = round(spy_cur, 2)
         mpe_auto = round(mkt_cfg["market_pe_base"] * (spy_cur / mkt_cfg["spy_base_price"]), 2)
         mpe_ok, mpe_src_raw = True, "자동(SPY연동)"
     else:
+        spy_price_cur = round(float(mkt_cfg["spy_base_price"]), 2)
         mpe_auto, mpe_ok, mpe_src_raw = mkt_cfg["market_pe_base"], False, "수동/유지"
 
     market_pe, market_pe_source, health["market_pe"], al = resolve_metric(
@@ -1074,6 +1134,11 @@ def run_update():
             "ref_url": ref_url,
             "input_id": input_id,
         })
+
+    # 분기 말 실적 일괄 보정 알림 체크 (매년 3·6·9·12월 25일 이후)
+    quarterly_status, q_alert = compute_quarterly_status(today_str, manual_meta.get("quarterly_earnings"))
+    if q_alert:
+        alerts.insert(0, q_alert)
 
     ovr = con_cfg.get("manual_scores_override", {})
     if ovr.get("enabled"):
@@ -1249,6 +1314,7 @@ def run_update():
             "sma50_pct": sma50_pct,
             "sma50_score": mkt_sma50_score,
             "sma50_source": sma50_src,
+            "spy_price": spy_price_cur,
             "btc_price": btc_price
         },
         "contrarian": {
@@ -1260,6 +1326,7 @@ def run_update():
             "total": contrarian_total
         },
         "health": health,
+        "quarterly_status": quarterly_status,
         "alerts": alerts,
         "items": items
     }
